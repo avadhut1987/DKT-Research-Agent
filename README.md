@@ -258,6 +258,47 @@ The Research Director can return a structured, design-only research-tool proposa
 
 This separation prevents a language-model-generated method from being treated as validated merely because the model proposed or executed it.
 
+### 7. General dynamical-systems workbench
+
+The **Dynamical systems** workspace accepts declarative model descriptions:
+system type, state variables, evolution equations, parameters, optional state-space
+bounds, periodic coordinates, candidate invariant measure, implementation notes,
+and a scholarly/source URL. Equations are rendered as mathematics and specifications
+are available as structured JSON.
+
+The current trusted adapter registry provides executable reference implementations
+for:
+
+- Chirikov standard map on the two-torus.
+- Arnold cat map on the two-torus.
+- Logistic map.
+- Tent map.
+- Circle map.
+
+The registry is extensible: additional adapters can be registered by trusted
+project code. User-pasted code and downloaded source are inspected as text only;
+the application never evaluates arbitrary equations or executes uploaded code.
+
+For trajectory CSV files, the workbench supports:
+- Finite-resolution dense-exploration coverage in a user-declared state-space domain.
+- Birkhoff-average ensemble comparisons against supplied invariant-measure means.
+- Generic weak-mixing Cesàro correlation screens.
+- Generic finite-partition strong-mixing alpha-coefficient screens (exact finite
+  algebra is limited to 16 partition cells).
+- Symbolic block entropy and lagged mutual-information screens relevant to
+  K-system and Bernoulli investigations.
+
+Ensemble diagnostics require a trajectory-ID column and trajectories generated
+under the same map, parameter set, time convention and sampling protocol. Birkhoff
+and weak-mixing screens require justified invariant-measure means. Strong-mixing
+screens require declared bounds and a partition. K and Bernoulli screens require
+a justified generating representation for mathematical conclusions; the
+implemented finite symbolic diagnostics are exploratory only.
+
+Scholarly inputs currently support arXiv records, DOI metadata via Crossref, and
+individual GitHub blob/raw text-file links. DOI metadata is not full-text access.
+Downloaded source code is never executed.
+
 ## Research Studio and reproducibility
 
 The **Research Studio** is a plan-first, human-supervised workflow for structured computational investigations. It makes the path from a scientific question to a numerical result explicit and reviewable.
