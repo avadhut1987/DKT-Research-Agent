@@ -48,7 +48,7 @@ def test_validate_numerical_proposal_requires_more_evidence_status():
         validate_decision({
             "status": "SUFFICIENT",
             "conclusion": "Sufficient.",
-            "tool_name": "mean_ergodicity_langchain_tool",
+            "tool_name": "analyze_user_defined_dynamics",
             "arguments": {"k_r": 1.0},
             "execution_mode": "numerical",
         })
@@ -70,10 +70,11 @@ def test_numerical_execution_requires_explicit_approval():
 
 
 
-def test_director_prioritizes_controlled_mean_ergodicity_robustness_check():
-    assert "doubling" in SYSTEM_DECISION_RULES
-    assert "This isolates the effect of trajectory length" in SYSTEM_DECISION_RULES
-    assert "Do not substitute find_dkt_fixed_points" in SYSTEM_DECISION_RULES
+def test_director_uses_general_dynamics_with_finite_data_caveats():
+    assert "analyze_user_defined_dynamics" in SYSTEM_DECISION_RULES
+    assert "dense trajectory exploration" in SYSTEM_DECISION_RULES
+    assert "finite-data diagnostics" in SYSTEM_DECISION_RULES
+    assert "do not execute" in SYSTEM_DECISION_RULES.lower()
 
 
 def test_director_must_reconsider_when_user_declines_proposal():
