@@ -593,15 +593,15 @@ def _render_execution(campaign: dict) -> None:
                 format_func=lambda value: "Discrete-time map" if value == "map" else "Continuous-time ODE",
             )
             variables_json = st.text_input(
-                "State variables (JSON array)", value='["x", "y"]'
+                "State variables (JSON array)", value='["theta", "p"]'
             )
             equations_json = st.text_area(
                 "Evolution equations (JSON array, same order as variables)",
-                value='["y", "a*x*(1-x*x-y*y)", "-x + a*y"]',
+                value='["theta + p + K*sin(theta)", "p + K*sin(theta)"]',
                 height=100,
             )
             parameters_json = st.text_input(
-                "Parameters (JSON object)", value='{"a": 0.2}'
+                "Parameters (JSON object)", value='{"K": 0.9}'
             )
             initial_json = st.text_input(
                 "Initial state or ensemble (JSON array)",
