@@ -48,14 +48,14 @@ class DynamicalSystem:
         if len(set(self.state_variables)) != len(self.state_variables):
             raise SystemDefinitionError("State variable names must be unique.")
         for variable in self.state_variables:
-            if not variable.isidentifier() or variable in {"pi", "e"}:
+            if not variable.isidentifier() or variable in {"pi", "e", "t"}:
                 raise SystemDefinitionError(f"Invalid state variable name: {variable}")
         for key, value in self.parameters.items():
-            if not key.isidentifier() or key in self.state_variables:
+            if not key.isidentifier() or key in self.state_variables or key == "t":
                 raise SystemDefinitionError(f"Invalid parameter name: {key}")
             if not np.isfinite(float(value)):
                 raise SystemDefinitionError(f"Parameter {key} must be finite.")
-        allowed = set(self.state_variables) | set(self.parameters)
+        allowed = set(self.state_variables) | set(self.parameters) | {"t"}
         try:
             evaluators = tuple(compile_expression(eq, allowed) for eq in self.equations)
         except ExpressionError as exc:
@@ -66,7 +66,7 @@ class DynamicalSystem:
     def dimension(self) -> int:
         return len(self.state_variables)
 
-    def vector_field_or_map(self, state: np.ndarray) -> np.ndarray:
+    def vector_field_or_map(self, state: np.ndarray, time: float = 0.0) -> np.ndarray:
         state = np.asarray(state, dtype=float)
         if state.shape[-1] != self.dimension:
             raise SystemDefinitionError(
@@ -76,6 +76,7 @@ class DynamicalSystem:
             name: state[..., index] for index, name in enumerate(self.state_variables)
         }
         values.update({key: float(value) for key, value in self.parameters.items()})
+        values["t"] = float(time)
         output = [function(values) for function in self._evaluators]
         return np.stack(np.broadcast_arrays(*output), axis=-1)
 
@@ -105,7 +106,7 @@ def generate_trajectory(
         trajectory = np.empty((steps + 1, system.dimension), dtype=float)
         trajectory[0] = initial
         for index in range(steps):
-            trajectory[index + 1] = system.vector_field_or_map(trajectory[index])
+            trajectory[index + 1] = system.vector_field_or_map(trajectory[index], time=float(index))
         return trajectory
 
     if not np.isfinite(dt) or dt <= 0:
@@ -113,7 +114,7 @@ def generate_trajectory(
     times = np.linspace(0.0, steps * dt, steps + 1)
 
     def rhs(_time, state):
-        return system.vector_field_or_map(state)
+        return system.vector_field_or_map(state, time=float(_time))
 
     result = solve_ivp(
         rhs, (times[0], times[-1]), initial, t_eval=times,
