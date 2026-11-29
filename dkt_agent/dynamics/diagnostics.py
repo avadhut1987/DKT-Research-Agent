@@ -24,6 +24,71 @@ def _autocorrelation(values: np.ndarray, max_lag: int) -> np.ndarray:
     return result
 
 
+def _finite_partition_alpha_proxy(labels: np.ndarray, lag: int, max_atoms: int = 8) -> dict[str, Any]:
+    """Estimate dependence for unions of one-time partition atoms.
+
+    This is not the full alpha-mixing coefficient based on past/future
+    sigma-algebras. For large alphabets, the atom-pair maximum is a lower bound
+    on the maximum over unions of the observed partition atoms.
+    """
+    left, right = labels[:-lag], labels[lag:]
+    if len(left) == 0:
+        return {"lag": int(lag), "estimate": None, "method": "insufficient data"}
+    categories = np.unique(np.concatenate([left, right]))
+    left_codes = np.searchsorted(categories, left)
+    right_codes = np.searchsorted(categories, right)
+    count = len(categories)
+    joint = np.zeros((count, count), dtype=float)
+    np.add.at(joint, (left_codes, right_codes), 1.0)
+    joint /= len(left)
+    delta = joint - np.outer(joint.sum(axis=1), joint.sum(axis=0))
+    if count <= max_atoms:
+        masks = [
+            np.array([(mask >> bit) & 1 for bit in range(count)], dtype=float)
+            for mask in range(1, 1 << count)
+        ]
+        estimate = max(
+            abs(float(a @ delta @ b))
+            for a in masks for b in masks
+        )
+        method = "exhaustive unions of observed one-time partition atoms"
+    else:
+        estimate = float(np.max(np.abs(delta)))
+        method = "maximum atom-pair discrepancy (lower bound for atom unions)"
+    return {
+        "lag": int(lag),
+        "estimate": estimate,
+        "alphabet_size": int(count),
+        "method": method,
+        "scope": "one-time partition events only; not full past/future alpha mixing",
+    }
+
+
+def _block_entropy_diagnostics(labels: np.ndarray, max_block: int = 5) -> list[dict[str, Any]]:
+    """Estimate finite symbolic block entropies and entropy-additivity gaps."""
+    output = []
+    if len(labels) < 2:
+        return output
+    h1 = None
+    for block_length in range(1, min(max_block, len(labels)) + 1):
+        windows = np.lib.stride_tricks.sliding_window_view(labels, block_length)
+        _, counts = np.unique(windows, axis=0, return_counts=True)
+        probabilities = counts / counts.sum()
+        entropy = float(-np.sum(probabilities * np.log(probabilities)))
+        if block_length == 1:
+            h1 = entropy
+        output.append({
+            "block_length": int(block_length),
+            "block_entropy_nats": entropy,
+            "entropy_per_symbol_nats": entropy / block_length,
+            "iid_additivity_defect_nats": (
+                0.0 if block_length == 1 else
+                float(block_length * h1 - entropy)
+            ),
+        })
+    return output
+
+
 def analyze_trajectory(
     trajectory: np.ndarray,
     *,
@@ -127,6 +192,7 @@ def analyze_trajectory(
 
     # Lagged finite-partition dependence proxy, not the full alpha coefficient.
     dependence = []
+    alpha_proxy = []
     for lag in sorted(set([1, 2, 5, 10, max_lag])):
         if lag >= len(labels):
             continue
@@ -135,6 +201,8 @@ def analyze_trajectory(
             "lag": int(lag),
             "symbol_match_fraction": float(np.mean(left == right)),
         })
+        alpha_proxy.append(_finite_partition_alpha_proxy(labels, lag))
+    block_entropy = _block_entropy_diagnostics(labels)
 
     # Compare empirical adjacent block distributions using total-variation
     # distance. This is a finite-data stationarity/structure diagnostic.
@@ -182,14 +250,17 @@ def analyze_trajectory(
         },
         "strong_mixing_indicators": {
             "finite_partition_symbol_match_fraction": dependence,
+            "finite_partition_alpha_proxy": alpha_proxy,
             "interpretation": (
-                "A descriptive finite-partition dependence proxy, not the "
-                "measure-theoretic alpha-mixing coefficient."
+                "The reported dependence estimate concerns one-time events "
+                "from a finite partition only; it is not the full alpha-mixing "
+                "coefficient defined using past/future sigma-algebras."
             ),
         },
         "k_system_indicators": {
             "finite_partition_entropy_nats": partition_entropy,
             "normalized_partition_entropy": normalized_partition_entropy,
+            "finite_symbolic_block_entropy": block_entropy,
             "adjacent_block_total_variation": block_tv,
             "interpretation": (
                 "Finite-partition entropy and block-stability diagnostics do "
@@ -199,6 +270,7 @@ def analyze_trajectory(
         "bernoulli_indicators": {
             "adjacent_block_total_variation": block_tv,
             "symbol_match_fraction_by_lag": dependence,
+            "finite_symbolic_block_entropy": block_entropy,
             "interpretation": (
                 "Finite symbolic dependence checks do not establish Bernoulli "
                 "isomorphism or independence of all finite blocks."
