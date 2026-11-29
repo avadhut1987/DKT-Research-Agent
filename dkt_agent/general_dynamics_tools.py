@@ -149,7 +149,7 @@ def analyze_user_defined_dynamics(
     report["birkhoff_reference_comparison"] = reference_comparison
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", system.name).strip("_")[:48] or "system"
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run_dir = RESULTS_DIR / f"{safe_name}_{stamp}"
     run_dir.mkdir(parents=True, exist_ok=False)
     csv_path = run_dir / "trajectory.csv"
