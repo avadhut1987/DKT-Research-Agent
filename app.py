@@ -1677,6 +1677,13 @@ with system_tab:
                 "tent_map": {"mu": 2.0},
                 "circle_map": {"omega": 0.5, "K": 0.2},
             }
+            if st.session_state.get("general_adapter_last") != adapter_identifier:
+                st.session_state["general_adapter_initial_state"] = default_initial[adapter_identifier]
+                st.session_state["general_adapter_parameters"] = json.dumps(
+                    dict(specification.parameters)
+                    if specification.parameters else default_parameters[adapter_identifier]
+                )
+                st.session_state["general_adapter_last"] = adapter_identifier
             initial_state_json = st.text_input(
                 "Initial state — JSON array",
                 value=default_initial[adapter_identifier],
