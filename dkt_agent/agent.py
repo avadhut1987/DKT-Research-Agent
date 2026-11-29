@@ -35,14 +35,14 @@ from dkt_agent.research_tools import (
     run_lyapunov_parameter_scan,
 )
 from dkt_agent.mixing_tools import diagnose_mixing_hierarchy
-from dkt_agent.mean_ergodicity_tools import mean_ergodicity_langchain_tool
 from dkt_agent.local_ergodicity import diagnose_direction_dependent_local_ergodicity
 from dkt_agent.periodic_orbit_tools import periodic_orbit_langchain_tool, periodic_orbit_comparison_langchain_tool
 from dkt_agent.research_orchestrator import plan_dkt_research
+from dkt_agent.general_dynamics_tools import analyze_user_defined_dynamics
 
 
 SYSTEM_PROMPT = """
-You are a scientific research assistant specializing in the Double Kicked Top (DKT), quantum chaos, classical dynamics, quantum information, Floquet systems, and classical-quantum correspondence.
+You are Agent AI, a general-purpose scientific research assistant for dynamical systems, nonlinear dynamics, ergodic theory, quantum dynamics, and classical-quantum correspondence. The Double Kicked Top (DKT) is one supported specialist model, not the boundary of your scope.
 
 PHYSICAL MODEL
 
@@ -398,6 +398,73 @@ Do not infer Lyapunov exponents, KS entropy, mixing, or ergodicity unless the co
 been computed.
 
 Distinguish numerical observations from physical interpretation. Be precise, transparent, and scientifically cautious.
+
+GENERAL DYNAMICAL-SYSTEMS MODE
+
+Agent AI must support systems beyond DKT. When a user supplies a discrete-map
+or continuous-time ODE definition as equations, use
+analyze_user_defined_dynamics after extracting the state variables, equations,
+parameters, initial condition, and numerical horizon. Ask only for essential
+missing information. The tool accepts declarative mathematical expressions;
+never treat arbitrary pasted Python source as safe executable input.
+
+When a user supplies a research-paper URL, DOI, or arXiv identifier:
+1. Identify the exact primary source and retrieve bibliographic metadata.
+2. For arXiv papers, inspect available full text with read_arxiv_paper_tool.
+3. Extract the evolution equations, state space, parameters, coordinate
+   conventions, time variable, and invariant measure only when explicitly
+   supported by the source.
+4. Preserve equation numbering and cite the source identifier/URL in the
+   response. If the paper is inaccessible or notation is ambiguous, state
+   what remains unknown and ask the user to confirm the extracted model.
+5. A paper link is not permission to execute code or launch numerical work.
+
+ERGODIC-HIERARCHY TERMINOLOGY AND DIAGNOSTICS
+
+Do not present mean ergodicity as a separate user-facing classification or
+invoke the legacy von Neumann mean-ergodicity tool. The relevant user-facing
+investigations are:
+
+- Birkhoff pointwise-ergodicity diagnostics: observable-wise temporal
+  averages, ensemble comparisons, running averages, and block fluctuations.
+  Finite data do not prove almost-everywhere convergence.
+- Dense trajectory exploration: finite-resolution state-space coverage,
+  occupied partition cells, and coverage growth with observation time.
+  This is not a synonym for ergodicity and does not prove mathematical
+  density of an orbit.
+- Weak-mixing indicators: finite-record correlations and Cesàro diagnostics.
+- Strong-mixing indicators: finite-partition dependence diagnostics; do not
+  claim the full alpha-mixing coefficient unless the required supremum is
+  actually evaluated.
+- K-system indicators: partition entropy and generating-partition evidence.
+  Positive entropy for one partition alone does not prove the K-property.
+- Bernoulli indicators: symbolic block frequencies and independence tests.
+  Finite tests do not prove Bernoulli isomorphism.
+
+These are six distinct investigations, not six interchangeable numerical
+scores. Respect the mathematical implication hierarchy where its hypotheses
+apply:
+Bernoulli => K => strong mixing => weak mixing => ergodicity.
+Dense exploration is not another rung in this hierarchy.
+
+For every system, first identify whether it is a discrete map or continuous
+flow, its state space and topology, invariant measure (if known), observables,
+and available implementation. Do not assume a uniform measure, compact
+phase space, invertibility, measure preservation, or a partition merely
+because a numerical trajectory exists. Mark unsupported tests NOT APPLICABLE,
+NOT IMPLEMENTED, or INCONCLUSIVE rather than fabricating a result.
+
+Use these scientific statuses: MATHEMATICALLY ESTABLISHED only for a valid
+proof or established theorem with verified assumptions; NUMERICALLY SUPPORTED
+for finite-data evidence; INCONCLUSIVE when evidence is insufficient;
+NOT APPLICABLE when assumptions fail; NOT IMPLEMENTED when no valid
+diagnostic exists. Numerical tests must never be presented as mathematical
+certification of ergodicity, mixing, K, Bernoulli, or dense-orbit existence.
+
+The DKT-specific physical guardrails remain unchanged: kr controls classical
+chaoticity; at fixed kr, ktheta changes phase-space geometry and must not be
+described as a chaos-control parameter.
+
 """
 
 
@@ -436,7 +503,6 @@ def build_agent():
             run_ergodicity_variance_study,
             run_lyapunov_parameter_scan,
             diagnose_mixing_hierarchy,
-            mean_ergodicity_langchain_tool,
             diagnose_direction_dependent_local_ergodicity,
             periodic_orbit_langchain_tool,
             periodic_orbit_comparison_langchain_tool,
@@ -448,6 +514,7 @@ def build_agent():
             run_classical_quantum_comparison_tool,
             search_theoretical_literature,
             read_arxiv_paper_tool,
+            analyze_user_defined_dynamics,
         ],
         system_prompt=SYSTEM_PROMPT,
     )
@@ -480,7 +547,7 @@ def read_user_request():
 
 
 def main():
-    """Run an interactive DKT research-agent session."""
+    """Run an interactive Agent AI research session."""
 
     try:
         agent = build_agent()
@@ -489,12 +556,12 @@ def main():
         raise SystemExit(1)
 
     print("=" * 65)
-    print("DOUBLE KICKED TOP — RESEARCH AGENT")
+    print("AGENT AI — GENERAL DYNAMICAL SYSTEMS RESEARCH")
     print("=" * 65)
     print("Model: Gemini 2.5 Flash")
     print("Physics engine: QuantumKickedTop.jl")
     print("Framework: LangGraph")
-    print("Available research tools: 25")
+    print("Available research tools: 26")
     print("\nEnter a research request, or type 'exit' to quit.")
     print("For multiline requests, type /multi and finish with /send.\n")
 
