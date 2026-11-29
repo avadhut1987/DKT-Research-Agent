@@ -239,11 +239,15 @@ if run:
     with tabs[3]:
         strong = report["strong_mixing_indicators"]
         st.markdown("**Finite-partition symbolic dependence proxy**")
+        st.markdown("**Finite-partition dependence indicators**")
+        st.dataframe(pd.DataFrame(strong["finite_partition_alpha_proxy"]),
+                     hide_index=True, width="stretch")
+        st.caption("Symbol-match fractions are available as a supplementary descriptive statistic.")
         st.dataframe(pd.DataFrame(strong["finite_partition_symbol_match_fraction"]),
                      hide_index=True, width="stretch")
         st.warning(
-            "This is not the measure-theoretic alpha-mixing coefficient. "
-            "A rigorous alpha coefficient involves a supremum over measurable events."
+            "These estimates use one-time events from a finite partition. "
+            "They do not compute the full alpha-mixing coefficient over past/future sigma-algebras."
         )
 
     with tabs[4]:
