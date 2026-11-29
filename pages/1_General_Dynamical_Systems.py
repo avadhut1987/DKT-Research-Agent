@@ -52,6 +52,71 @@ with st.expander("How to define a system", expanded=False):
         language="text",
     )
 
+st.subheader("Import an existing model or trajectory")
+uploaded = st.file_uploader(
+    "Upload a trajectory CSV or source document",
+    type=["csv", "py", "jl", "txt", "md"],
+    help="CSV files can be analyzed directly. Source files are displayed for inspection and are never executed.",
+    key="general_dynamics_upload",
+)
+if uploaded is not None:
+    if uploaded.name.lower().endswith(".csv"):
+        try:
+            uploaded_frame = pd.read_csv(uploaded)
+            numeric_columns = list(uploaded_frame.select_dtypes(include=[np.number]).columns)
+            suggested = [name for name in numeric_columns if name.lower() not in {"step", "kick", "time", "t", "sample", "initial_condition"}]
+            selected_columns = st.multiselect(
+                "Select state-coordinate columns",
+                numeric_columns,
+                default=suggested,
+                key="uploaded_trajectory_columns",
+            )
+            st.dataframe(uploaded_frame.head(12), width="stretch", hide_index=True)
+            if st.button("Analyze uploaded trajectory", type="secondary", disabled=len(selected_columns) == 0):
+                imported = uploaded_frame[selected_columns].dropna().to_numpy(dtype=float)
+                try:
+                    imported_report = analyze_trajectory(imported)
+                    st.session_state["uploaded_dynamics_report"] = {
+                        "filename": uploaded.name,
+                        "columns": selected_columns,
+                        "report": imported_report,
+                    }
+                except (ValueError, TypeError) as exc:
+                    st.error(f"Could not analyze this trajectory: {exc}")
+        except Exception as exc:
+            st.error(f"Could not read the uploaded CSV: {exc}")
+    else:
+        try:
+            source_text = uploaded.getvalue().decode("utf-8")
+            st.caption("Source code/document preview — not executed.")
+            st.code(source_text[:30000], language="python" if uploaded.name.endswith(".py") else "text")
+            st.info(
+                "Paste the relevant model definition into the Agent AI conversation "
+                "to have its equations extracted and checked before numerical use."
+            )
+        except UnicodeDecodeError:
+            st.error("This source file is not valid UTF-8 text.")
+
+uploaded_result = st.session_state.get("uploaded_dynamics_report")
+if uploaded_result:
+    st.markdown(f"**Imported trajectory:** {uploaded_result['filename']}")
+    imported_report = uploaded_result["report"]
+    st.caption("Selected coordinates: " + ", ".join(uploaded_result["columns"]))
+    dense = imported_report["dense_exploration"]
+    metric_columns = st.columns(3)
+    metric_columns[0].metric("Samples", imported_report["sample_count"])
+    metric_columns[1].metric("Occupied cells", dense["occupied_partition_cells"])
+    metric_columns[2].metric("Finite-resolution coverage", f"{dense['coverage_fraction']:.3%}")
+    with st.expander("Uploaded-trajectory diagnostics JSON"):
+        st.json(imported_report, expanded=False)
+    st.download_button(
+        "Download uploaded-trajectory analysis JSON",
+        data=json.dumps(imported_report, indent=2).encode("utf-8"),
+        file_name="uploaded_trajectory_analysis.json",
+        mime="application/json",
+        key="uploaded_trajectory_json",
+    )
+
 with st.form("general_dynamics_definition"):
     left, right = st.columns(2)
     with left:
