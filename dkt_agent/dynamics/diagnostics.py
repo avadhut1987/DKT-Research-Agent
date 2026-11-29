@@ -92,15 +92,14 @@ def analyze_trajectory(
     # meaningful only relative to the selected finite partition.
     if len(clipped):
         symbols = np.minimum((clipped * bins).astype(int), bins - 1)
-        if dimension == 1:
-            labels = symbols[:, 0]
-        else:
-            labels = np.ravel_multi_index(symbols.T, (bins,) * dimension)
-        counts = np.bincount(labels)
-        probabilities = counts[counts > 0] / len(labels)
+        _, labels, counts = np.unique(
+            symbols, axis=0, return_inverse=True, return_counts=True
+        )
+        probabilities = counts / len(labels)
         partition_entropy = float(-np.sum(probabilities * np.log(probabilities)))
+        # H <= d log(bins); this normalization avoids allocating bins**d cells.
         normalized_partition_entropy = (
-            partition_entropy / np.log(total_cells) if total_cells > 1 else 0.0
+            partition_entropy / (dimension * np.log(bins))
         )
     else:
         labels = np.array([], dtype=int)
@@ -121,9 +120,10 @@ def analyze_trajectory(
     # Compare empirical adjacent block distributions using total-variation
     # distance. This is a finite-data stationarity/structure diagnostic.
     chunk_distributions = []
+    symbol_count = int(np.max(labels) + 1) if len(labels) else 0
     for chunk in np.array_split(labels, min(block_count, max(1, len(labels)))):
-        if len(chunk):
-            p = np.bincount(chunk, minlength=total_cells).astype(float)
+        if len(chunk) and symbol_count:
+            p = np.bincount(chunk, minlength=symbol_count).astype(float)
             p /= p.sum()
             chunk_distributions.append(p)
     block_tv = []
