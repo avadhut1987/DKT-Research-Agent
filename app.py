@@ -3,6 +3,7 @@ from datetime import datetime
 from io import StringIO
 
 import json
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -1620,7 +1621,20 @@ with system_tab:
         )
         if uploaded_trajectory is not None:
             try:
-                trajectory_frame = pd.read_csv(uploaded_trajectory)
+                upload_bytes = uploaded_trajectory.getvalue()
+                upload_digest = hashlib.sha256(upload_bytes).hexdigest()[:16]
+                upload_dir = Path("results") / "user_uploads"
+                upload_dir.mkdir(parents=True, exist_ok=True)
+                upload_path = upload_dir / (
+                    f"{Path(uploaded_trajectory.name).stem}_{upload_digest}.csv"
+                )
+                if not upload_path.is_file():
+                    upload_path.write_bytes(upload_bytes)
+                st.caption(
+                    "Dataset saved for reproducible agent analysis: "
+                    f"`{upload_path.as_posix()}`"
+                )
+                trajectory_frame = pd.read_csv(upload_path)
                 default_columns = [
                     name for name in specification.state_variables
                     if name in trajectory_frame.columns
