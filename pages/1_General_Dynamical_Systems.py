@@ -1,0 +1,266 @@
+"""General Dynamical Systems workspace.
+
+The page accepts declarative equations for discrete maps and continuous flows.
+It deliberately does not execute uploaded or pasted Python source code.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+
+from dkt_agent.dynamics import (
+    DynamicalSystem,
+    SystemDefinitionError,
+    analyze_trajectory,
+    generate_trajectory,
+)
+
+st.title("General Dynamical Systems")
+st.caption(
+    "Investigate user-defined maps and flows with reproducible numerical "
+    "diagnostics. DKT remains available in the main workspace."
+)
+
+with st.expander("How to define a system", expanded=False):
+    st.markdown(
+        r"""
+        For a discrete map, enter one update equation per state variable:
+        $$
+        \mathbf{x}_{n+1}=\mathbf{F}(\mathbf{x}_n;\boldsymbol{\mu}).
+        $$
+        For a continuous-time system, enter one vector-field component per
+        variable:
+        $$
+        \dot{\mathbf{x}}=\mathbf{f}(\mathbf{x};\boldsymbol{\mu}).
+        $$
+        Expressions support arithmetic, powers, `pi`, `e`, and elementary
+        functions such as `sin`, `cos`, `exp`, `log`, `sqrt`, and
+        `abs`. Arbitrary Python code is not executed.
+        """
+    )
+    st.markdown("**Examples**")
+    st.code(
+        "Standard map (theta, p; parameter K=0.9)\n"
+        "theta + p + K*sin(theta)\n"
+        "p + K*sin(theta)\n\n"
+        "Logistic map (x; parameter r=4)\n"
+        "r*x*(1-x)",
+        language="text",
+    )
+
+with st.form("general_dynamics_definition"):
+    left, right = st.columns(2)
+    with left:
+        system_name = st.text_input("System name", value="Standard map")
+        system_kind = st.selectbox(
+            "Evolution type", ["map", "flow"],
+            format_func=lambda value: "Discrete-time map" if value == "map"
+            else "Continuous-time flow (ODE)",
+        )
+        variables_text = st.text_input(
+            "State variables (comma-separated)", value="theta, p"
+        )
+        equations_text = st.text_area(
+            "Evolution equations (one per variable, in the same order)",
+            value="theta + p + K*sin(theta)\np + K*sin(theta)",
+            height=130,
+        )
+    with right:
+        parameters_text = st.text_area(
+            "Parameters (JSON object)", value='{"K": 0.9}', height=90
+        )
+        initial_text = st.text_input("Initial state (comma-separated)", value="0.1, 0.2")
+        steps = st.number_input("Steps / sampled intervals", min_value=10,
+                                max_value=2_000_000, value=10000, step=1000)
+        dt = st.number_input("ODE sample interval (flow only)", min_value=0.000001,
+                             max_value=100.0, value=0.01, format="%.6g")
+        max_lag = st.number_input("Maximum correlation lag", min_value=1,
+                                  max_value=10000, value=200, step=10)
+        bins = st.number_input("Partition bins per coordinate", min_value=2,
+                               max_value=100, value=20)
+    bounds_text = st.text_input(
+        "Optional state-space bounds (JSON list of [min, max] pairs)",
+        value="",
+        placeholder='For example: [[0, 1]] or [[-3.14, 3.14], [-5, 5]]',
+    )
+    submitted = st.form_submit_button("Generate trajectory and analyze", type="primary")
+
+if submitted:
+    try:
+        variables = tuple(item.strip() for item in variables_text.split(",") if item.strip())
+        equations = tuple(line.strip() for line in equations_text.splitlines() if line.strip())
+        parameters = json.loads(parameters_text or "{}")
+        if not isinstance(parameters, dict):
+            raise ValueError("Parameters must be a JSON object.")
+        initial = [float(item.strip()) for item in initial_text.split(",") if item.strip()]
+        bounds: list[tuple[float, float]] | None = None
+        if bounds_text.strip():
+            parsed_bounds = json.loads(bounds_text)
+            if not isinstance(parsed_bounds, list):
+                raise ValueError("State-space bounds must be a JSON list.")
+            bounds = [(float(pair[0]), float(pair[1])) for pair in parsed_bounds]
+        system = DynamicalSystem(
+            name=system_name,
+            kind=system_kind,
+            state_variables=variables,
+            equations=equations,
+            parameters={key: float(value) for key, value in parameters.items()},
+            source="User-entered declarative equations",
+        )
+        with st.spinner("Generating trajectory and computing finite-data diagnostics..."):
+            trajectory = generate_trajectory(
+                system, initial, int(steps), dt=float(dt)
+            )
+            report = analyze_trajectory(
+                trajectory, max_lag=int(max_lag), bins=int(bins), bounds=bounds
+            )
+        st.session_state["general_dynamics_last_run"] = {
+            "system": system,
+            "trajectory": trajectory,
+            "report": report,
+        }
+        st.success("Trajectory generated and diagnostics completed.")
+    except (ValueError, TypeError, json.JSONDecodeError, SystemDefinitionError,
+            RuntimeError, FloatingPointError) as exc:
+        st.error(f"Could not run this system: {exc}")
+
+run: dict[str, Any] | None = st.session_state.get("general_dynamics_last_run")
+if run:
+    system = run["system"]
+    trajectory = run["trajectory"]
+    report = run["report"]
+    st.divider()
+    st.subheader("System and numerical record")
+    st.latex(
+        r"\mathbf{x}_{n+1}=\mathbf{F}(\mathbf{x}_n)"
+        if system.kind == "map"
+        else r"\dot{\mathbf{x}}=\mathbf{f}(\mathbf{x})"
+    )
+    st.write(f"**{system.name}** · {system.kind} · dimension {system.dimension}")
+    st.code("\n".join(
+        f"{name} {'=' if system.kind == 'map' else 'dot='} {equation}"
+        for name, equation in zip(system.state_variables, system.equations)
+    ), language="text")
+    st.dataframe(pd.DataFrame({
+        "Parameter": list(system.parameters.keys()),
+        "Value": list(system.parameters.values()),
+    }), hide_index=True, width="stretch")
+    st.caption(
+        f"{report['sample_count']:,} sampled states · "
+        f"{report['dimension']} dimensions · source: {system.source}"
+    )
+
+    st.subheader("Trajectory")
+    chart_frame = pd.DataFrame(
+        trajectory,
+        columns=list(system.state_variables),
+    )
+    chart_frame.index.name = "Sample"
+    st.line_chart(chart_frame, height=340)
+
+    tabs = st.tabs([
+        "Birkhoff averages",
+        "Dense exploration",
+        "Weak mixing",
+        "Strong mixing",
+        "K-system",
+        "Bernoulli",
+    ])
+    with tabs[0]:
+        st.markdown(
+            "### Birkhoff time-average diagnostics"
+            "\nFor each coordinate observable, inspect running averages and "
+            "block-to-block variation. This is finite-trajectory evidence, "
+            "not a proof of almost-everywhere convergence or ergodicity."
+        )
+        rows = []
+        for observable, values in report["birkhoff_observable_diagnostics"].items():
+            rows.append({
+                "Observable": observable,
+                "Time average": values["time_average"],
+                "Block-average mean": values["block_average_mean"],
+                "Block-average standard deviation": values["block_average_std"],
+            })
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        for observable, values in report["birkhoff_observable_diagnostics"].items():
+            points = pd.DataFrame(values["running_average_checkpoints"])
+            st.markdown(f"**{observable}: running average**")
+            st.line_chart(points.set_index("samples")[["average"]], height=180)
+
+    with tabs[1]:
+        dense = report["dense_exploration"]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Occupied cells", f"{dense['occupied_partition_cells']:,}")
+        c2.metric("Partition cells", f"{dense['total_partition_cells']:,}")
+        c3.metric("Finite-resolution coverage", f"{dense['coverage_fraction']:.3%}")
+        st.write("**Coverage bounds:**", dense["bounds"])
+        st.caption(dense["bounds_source"])
+        st.info(dense["interpretation"])
+
+    with tabs[2]:
+        weak = report["weak_mixing_indicators"]
+        rows = [{"Observable": key, "Cesàro mean of squared autocorrelation": value}
+                for key, value in weak["cesaro_mean_squared_autocorrelation"].items()]
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.caption(weak["interpretation"])
+        for observable, values in report["birkhoff_observable_diagnostics"].items():
+            st.markdown(f"**{observable}: autocorrelation**")
+            st.line_chart(pd.DataFrame({
+                "lag": range(len(values["autocorrelation"])),
+                "correlation": values["autocorrelation"],
+            }).set_index("lag"), height=160)
+
+    with tabs[3]:
+        strong = report["strong_mixing_indicators"]
+        st.markdown("**Finite-partition symbolic dependence proxy**")
+        st.dataframe(pd.DataFrame(strong["finite_partition_symbol_match_fraction"]),
+                     hide_index=True, width="stretch")
+        st.warning(
+            "This is not the measure-theoretic alpha-mixing coefficient. "
+            "A rigorous alpha coefficient involves a supremum over measurable events."
+        )
+
+    with tabs[4]:
+        k_data = report["k_system_indicators"]
+        c1, c2 = st.columns(2)
+        c1.metric("Partition entropy (nats)", f"{k_data['finite_partition_entropy_nats']:.6g}")
+        c2.metric("Normalized partition entropy", f"{k_data['normalized_partition_entropy']:.3%}")
+        st.write("Adjacent-block total-variation distances")
+        st.dataframe(pd.DataFrame({"Adjacent block TV": k_data["adjacent_block_total_variation"]}),
+                     hide_index=True, width="stretch")
+        st.warning(k_data["interpretation"])
+
+    with tabs[5]:
+        b_data = report["bernoulli_indicators"]
+        st.markdown("**Finite symbolic dependence checks**")
+        st.dataframe(pd.DataFrame(b_data["symbol_match_fraction_by_lag"]),
+                     hide_index=True, width="stretch")
+        st.warning(b_data["interpretation"])
+
+    with st.expander("Complete machine-readable analysis JSON"):
+        st.json(report, expanded=False)
+    st.download_button(
+        "Download trajectory CSV",
+        data=pd.DataFrame(trajectory, columns=list(system.state_variables)).to_csv(index=False).encode("utf-8"),
+        file_name="dynamical_system_trajectory.csv",
+        mime="text/csv",
+    )
+    st.download_button(
+        "Download analysis JSON",
+        data=json.dumps(report, indent=2, ensure_ascii=False).encode("utf-8"),
+        file_name="dynamical_system_analysis.json",
+        mime="application/json",
+    )
+
+st.divider()
+st.caption(
+    "Scientific interpretation: all outputs on this page are finite-data "
+    "diagnostics. They do not mathematically certify dense orbits, ergodicity, "
+    "weak/strong mixing, the K-property, or Bernoulli isomorphism. Use an "
+    "appropriate invariant measure, observables, partitions, and convergence "
+    "analysis before drawing system-level conclusions."
+)
