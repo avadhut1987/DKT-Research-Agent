@@ -210,3 +210,87 @@ def analyze_trajectory(
             "single-trajectory record."
         ),
     }
+
+
+
+def analyze_trajectory_ensemble(
+    trajectories: np.ndarray,
+    *,
+    max_lag: int = 100,
+    bins: int = 20,
+    bounds: Sequence[tuple[float, float]] | None = None,
+) -> dict[str, Any]:
+    """Compare finite Birkhoff averages across independent initial conditions.
+
+    The ensemble mean is an empirical reference from the supplied sample,
+    not an independently established invariant-measure average.
+    """
+    data = np.asarray(trajectories, dtype=float)
+    if data.ndim != 3 or data.shape[0] < 2 or data.shape[1] < 4:
+        raise ValueError("trajectories must have shape (>=2 initial conditions, >=4 samples, dimension).")
+    if not np.all(np.isfinite(data)):
+        raise ValueError("trajectory ensemble contains non-finite values.")
+    reports = [
+        analyze_trajectory(path, max_lag=max_lag, bins=bins, bounds=bounds)
+        for path in data
+    ]
+    dimension = data.shape[2]
+    birkhoff = {}
+    for axis in range(dimension):
+        averages = np.mean(data[:, :, axis], axis=1)
+        checkpoints = sorted(set(
+            max(2, int(n)) for n in
+            np.geomspace(2, data.shape[1], num=min(12, data.shape[1] - 1))
+        ))
+        spread = []
+        for n in checkpoints:
+            partial = np.mean(data[:, :n, axis], axis=1)
+            spread.append({
+                "samples_per_trajectory": int(n),
+                "ensemble_mean": float(np.mean(partial)),
+                "ensemble_standard_deviation": float(np.std(partial, ddof=0)),
+            })
+        birkhoff[f"x{axis + 1}"] = {
+            "mean_of_trajectory_averages": float(np.mean(averages)),
+            "standard_deviation_across_initial_conditions": float(np.std(averages, ddof=0)),
+            "minimum_trajectory_average": float(np.min(averages)),
+            "maximum_trajectory_average": float(np.max(averages)),
+            "trajectory_averages": [float(value) for value in averages],
+            "convergence_across_initial_conditions": spread,
+            "reference_note": (
+                "The ensemble mean is empirical for the supplied initial-condition "
+                "sample; it is not an independently known invariant-measure average."
+            ),
+        }
+    pooled = data.reshape(-1, dimension)
+    pooled_report = analyze_trajectory(
+        pooled, max_lag=max_lag, bins=bins, bounds=bounds
+    )
+    weak = {}
+    for observable in birkhoff:
+        curves = [
+            np.asarray(report["birkhoff_observable_diagnostics"][observable]["autocorrelation"])
+            for report in reports
+        ]
+        weak[observable] = np.mean(np.stack(curves), axis=0).tolist()
+    return {
+        "initial_condition_count": int(data.shape[0]),
+        "samples_per_trajectory": int(data.shape[1]),
+        "dimension": int(dimension),
+        "birkhoff_ensemble_diagnostics": birkhoff,
+        "dense_exploration_union": pooled_report["dense_exploration"],
+        "weak_mixing_mean_autocorrelation": weak,
+        "per_trajectory_finite_partition_diagnostics": [
+            {
+                "strong_mixing_indicators": report["strong_mixing_indicators"],
+                "k_system_indicators": report["k_system_indicators"],
+                "bernoulli_indicators": report["bernoulli_indicators"],
+            }
+            for report in reports
+        ],
+        "scientific_status": "NUMERICAL_DIAGNOSTICS_ONLY",
+        "global_conclusion": (
+            "A finite ensemble cannot establish almost-everywhere Birkhoff "
+            "convergence or any asymptotic ergodic-hierarchy property."
+        ),
+    }
