@@ -455,6 +455,36 @@ def _render_execution(campaign: dict) -> None:
         st.info("Complete the earlier stage before proceeding.")
         return
 
+    if tool_name == "search_theoretical_literature":
+        st.markdown("**Stage input · scholarly source discovery**")
+        st.caption("Read-only search of arXiv and Crossref. Metadata is a discovery aid, not verification of correctness or peer review.")
+        with st.form(f"literature_search_{campaign['campaign_id']}"):
+            query = st.text_input("Paper title, DOI, arXiv identifier or research query",
+                                  value=plan.get("research_question", ""))
+            max_results = st.slider("Maximum results per source", 1, 12, 8)
+            submitted = st.form_submit_button("Search scholarly sources", type="primary",
+                                              disabled=not bool(query.strip()))
+        if submitted:
+            _run_stage(campaign, index, {"query": query, "max_results": int(max_results)})
+            st.rerun()
+        return
+
+    if tool_name == "read_arxiv_paper_tool":
+        st.markdown("**Stage input · inspect primary arXiv source**")
+        with st.form(f"arxiv_read_{campaign['campaign_id']}"):
+            arxiv_id = st.text_input("Exact arXiv identifier")
+            max_chars = st.slider("Characters to inspect", 1000, 40000, 24000, 1000)
+            start_char = st.number_input("Start character", min_value=0, value=0, step=1000)
+            submitted = st.form_submit_button("Read paper text", type="primary",
+                                              disabled=not bool(arxiv_id.strip()))
+        if submitted:
+            _run_stage(campaign, index, {
+                "arxiv_id": arxiv_id, "max_chars": int(max_chars),
+                "start_char": int(start_char),
+            })
+            st.rerun()
+        return
+
     if tool_name == "search_research_evidence":
         st.markdown("**Stage input · evidence discovery**")
         st.caption("Search is read-only and will not generate or modify numerical research data.")
