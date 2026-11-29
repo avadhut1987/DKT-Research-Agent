@@ -336,8 +336,8 @@ if run:
             {"Observable": key, **value}
             for key, value in report["birkhoff_reference_comparison"].items()
         ]), hide_index=True, width="stretch")
-    elif not system.invariant_measure_note:
-        st.info("No invariant measure or reference averages were supplied; temporal averages are reported descriptively.")
+    elif not report.get("birkhoff_reference_comparison"):
+        st.info("No reference averages were supplied; temporal averages are reported descriptively, even if a candidate invariant measure is known.")
     st.code("\n".join(
         f"{name} {'=' if system.kind == 'map' else 'dot='} {equation}"
         for name, equation in zip(system.state_variables, system.equations)
