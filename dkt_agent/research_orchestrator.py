@@ -1,4 +1,4 @@
-"""Plan-first research orchestration for DKT. Planning never executes calculations."""
+"""Plan-first research orchestration for Agent AI. Planning never executes calculations."""
 from __future__ import annotations
 import json
 import re
@@ -40,7 +40,7 @@ def _step(stage: str, tool: str, reason: str, inputs: list[str], caveat: str) ->
             "why_this_step": reason, "required_inputs": inputs, "scientific_caveat": caveat}
 def build_research_plan(research_question: str, *, existing_data_available: bool | None = None,
                         execution_authorized: bool = False) -> dict[str, Any]:
-    """Create a transparent workflow proposal without running any tool."""
+    """Create a transparent DKT or general dynamical-systems workflow without running tools."""
     if not isinstance(research_question, str) or not research_question.strip():
         raise ValueError("A non-empty research question is required.")
     if len(research_question) > 6000:
@@ -291,7 +291,7 @@ try:
     @tool
     def plan_dkt_research(research_question: str, existing_data_available: bool | None = None,
                           execution_authorized: bool = False) -> str:
-        """Create a structured DKT research plan without executing calculations.
+        """Create a structured dynamical-systems research plan without executing calculations.
         Set execution_authorized=True only when the user explicitly authorized new numerical execution."""
         return json.dumps(build_research_plan(research_question,
             existing_data_available=existing_data_available,
