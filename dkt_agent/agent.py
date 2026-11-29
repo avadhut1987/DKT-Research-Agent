@@ -39,6 +39,7 @@ from dkt_agent.local_ergodicity import diagnose_direction_dependent_local_ergodi
 from dkt_agent.dynamical_system_tools import (
     assess_dynamical_system,
     diagnose_dense_exploration_csv,
+    diagnose_symbolic_hierarchy_csv,
 )
 from dkt_agent.periodic_orbit_tools import periodic_orbit_langchain_tool, periodic_orbit_comparison_langchain_tool
 from dkt_agent.research_orchestrator import plan_dkt_research
@@ -75,6 +76,7 @@ For all six requested investigations, retain distinct diagnostics:
 - Strong mixing: investigate finite-partition mixing coefficients over specified lags.
 - K-system: investigate entropy and generating-partition requirements.
 - Bernoulli: investigate symbolic independence relative to a generating representation.
+For K-system and Bernoulli requests, use diagnose_symbolic_hierarchy_csv only as a finite symbolic evidence screen. State the partition, alphabet, sample size, block lengths and lag range. A positive entropy estimate is not sufficient for K; small measured mutual information is not proof of Bernoulli.
 Never claim a finite diagnostic proves any of these asymptotic properties.
 
 PHYSICAL MODEL
@@ -474,6 +476,7 @@ def build_agent():
             diagnose_direction_dependent_local_ergodicity,
             assess_dynamical_system,
             diagnose_dense_exploration_csv,
+            diagnose_symbolic_hierarchy_csv,
             periodic_orbit_langchain_tool,
             periodic_orbit_comparison_langchain_tool,
             plan_dkt_research,
