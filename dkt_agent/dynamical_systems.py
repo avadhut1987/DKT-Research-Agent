@@ -402,3 +402,220 @@ def symbolic_hierarchy_diagnostic(
             "A single trajectory may not represent the invariant measure.",
         ],
     }
+
+
+def _validate_generic_ensemble(trajectories: Iterable[Sequence[Sequence[float]]]) -> list[np.ndarray]:
+    ensemble = [np.asarray(item, dtype=float) for item in trajectories]
+    if len(ensemble) < 2:
+        raise ValueError("At least two trajectories from distinct initial conditions are required.")
+    dimension = None
+    for index, points in enumerate(ensemble):
+        if points.ndim != 2 or points.shape[0] < 8 or points.shape[1] < 1:
+            raise ValueError(f"Trajectory {index + 1} must have shape (T, d), T >= 8, d >= 1.")
+        if not np.all(np.isfinite(points)):
+            raise ValueError(f"Trajectory {index + 1} contains non-finite values.")
+        if dimension is None:
+            dimension = points.shape[1]
+        elif points.shape[1] != dimension:
+            raise ValueError("All trajectories must have the same state dimension.")
+    return ensemble
+
+
+def _reference_vector(reference_means: Sequence[float], dimension: int) -> np.ndarray:
+    means = np.asarray(reference_means, dtype=float)
+    if means.shape != (dimension,) or not np.all(np.isfinite(means)):
+        raise ValueError("reference_means must contain one finite invariant-measure mean per state coordinate.")
+    return means
+
+
+def birkhoff_ensemble_diagnostic(
+    trajectories: Iterable[Sequence[Sequence[float]]],
+    reference_means: Sequence[float],
+    *,
+    observable_names: Sequence[str] | None = None,
+    transient: int = 0,
+    n_checkpoints: int = 8,
+) -> dict[str, Any]:
+    """Compare coordinate Birkhoff averages across trajectories with known means."""
+    ensemble = _validate_generic_ensemble(trajectories)
+    dimension = ensemble[0].shape[1]
+    means = _reference_vector(reference_means, dimension)
+    if isinstance(transient, bool) or not isinstance(transient, int) or transient < 0:
+        raise ValueError("transient must be a non-negative integer.")
+    common = min(len(points) for points in ensemble) - transient
+    if common < 4:
+        raise ValueError("Transient leaves fewer than four samples per trajectory.")
+    if isinstance(n_checkpoints, bool) or not isinstance(n_checkpoints, int) or n_checkpoints < 2:
+        raise ValueError("n_checkpoints must be an integer >= 2.")
+    names = list(observable_names) if observable_names is not None else [f"x{i}" for i in range(dimension)]
+    if len(names) != dimension:
+        raise ValueError("observable_names must match the state dimension.")
+    checkpoints = np.unique(np.maximum(4, np.round(np.geomspace(4, common, min(n_checkpoints, common - 3))).astype(int)))
+    rows = []
+    for count in checkpoints:
+        averages = np.stack([
+            points[transient:transient + count].mean(axis=0) for points in ensemble
+        ])
+        for axis, name in enumerate(names):
+            variance = float(np.var(averages[:, axis], ddof=1))
+            mean_value = float(np.mean(averages[:, axis]))
+            rows.append({
+                "samples_per_trajectory": int(count),
+                "observable": name,
+                "ensemble_mean_of_time_averages": mean_value,
+                "invariant_measure_mean": float(means[axis]),
+                "ensemble_variance": variance,
+                "ensemble_standard_error": float(np.sqrt(variance / len(ensemble))),
+                "absolute_bias_from_invariant_mean": abs(mean_value - float(means[axis])),
+            })
+    return {
+        "diagnostic": "finite_ensemble_birkhoff_average_comparison",
+        "n_trajectories": len(ensemble),
+        "state_dimension": dimension,
+        "common_samples_per_trajectory": int(common),
+        "transient_discarded": transient,
+        "rows": rows,
+        "interpretation": (
+            "This compares finite-time averages of the listed coordinate observables "
+            "with supplied invariant-measure means. Agreement and variance reduction "
+            "are numerical evidence for this ensemble and observable set, not a proof "
+            "of almost-everywhere convergence or ergodicity."
+        ),
+    }
+
+
+def weak_mixing_ensemble_diagnostic(
+    trajectories: Iterable[Sequence[Sequence[float]]],
+    invariant_means: Sequence[float],
+    *,
+    observable_names: Sequence[str] | None = None,
+    transient: int = 0,
+    max_lag: int = 1000,
+) -> dict[str, Any]:
+    """Compute finite-record Cesaro means of squared correlations generically."""
+    ensemble = _validate_generic_ensemble(trajectories)
+    dimension = ensemble[0].shape[1]
+    means = _reference_vector(invariant_means, dimension)
+    if isinstance(transient, bool) or not isinstance(transient, int) or transient < 0:
+        raise ValueError("transient must be a non-negative integer.")
+    n = min(len(points) for points in ensemble) - transient
+    if n < 8:
+        raise ValueError("Transient leaves fewer than eight common samples.")
+    if isinstance(max_lag, bool) or not isinstance(max_lag, int) or max_lag < 2:
+        raise ValueError("max_lag must be an integer >= 2.")
+    lag_max = min(max_lag, (n - 1) // 2)
+    names = list(observable_names) if observable_names is not None else [f"x{i}" for i in range(dimension)]
+    if len(names) != dimension:
+        raise ValueError("observable_names must match the state dimension.")
+    outputs = {}
+    for axis, name in enumerate(names):
+        centered = [points[transient:transient+n, axis] - means[axis] for points in ensemble]
+        variance = float(np.mean(np.concatenate([values * values for values in centered])))
+        if variance <= np.finfo(float).eps:
+            rho = np.full(lag_max + 1, np.nan)
+            rho[0] = 1.0
+        else:
+            rho = np.ones(lag_max + 1, dtype=float)
+            for lag in range(1, lag_max + 1):
+                products = np.concatenate([values[:-lag] * values[lag:] for values in centered])
+                rho[lag] = float(np.mean(products) / variance)
+        cesaro = np.cumsum(rho[1:] ** 2) / np.arange(1, lag_max + 1)
+        outputs[name] = {
+            "normalized_autocorrelation": [float(v) if np.isfinite(v) else None for v in rho],
+            "cesaro_mean_squared_autocorrelation": [float(v) if np.isfinite(v) else None for v in cesaro],
+            "final_cesaro_value": float(cesaro[-1]) if np.isfinite(cesaro[-1]) else None,
+            "status": "computed" if np.all(np.isfinite(rho)) else "constant_or_unresolved",
+        }
+    return {
+        "diagnostic": "finite_record_weak_mixing_cesaro_screen",
+        "n_trajectories": len(ensemble),
+        "common_samples_per_trajectory": int(n),
+        "transient_discarded": transient,
+        "max_lag": lag_max,
+        "observables": outputs,
+        "interpretation": (
+            "A finite-record Cesaro trend for selected coordinate observables is "
+            "an exploratory weak-mixing indicator only. It does not prove the "
+            "asymptotic correlation criterion for all mean-zero L2 observables."
+        ),
+    }
+
+
+def _finite_partition_alpha_generic(delta: np.ndarray) -> float:
+    """Exact finite-algebra alpha coefficient for a small finite partition."""
+    best = 0.0
+    cells = delta.shape[0]
+    for mask in range(1, 1 << cells):
+        selected = [index for index in range(cells) if (mask >> index) & 1]
+        row_sums = delta[selected, :].sum(axis=0)
+        candidate = max(
+            float(row_sums[row_sums > 0].sum()),
+            float(-row_sums[row_sums < 0].sum()),
+        )
+        best = max(best, candidate)
+    return best
+
+
+def strong_mixing_partition_ensemble_diagnostic(
+    trajectories: Iterable[Sequence[Sequence[float]]],
+    bounds: Sequence[Sequence[float]],
+    *,
+    bins_per_dimension: int = 2,
+    periodic_axes: Iterable[int] = (),
+    transient: int = 0,
+    max_lag: int = 64,
+) -> dict[str, Any]:
+    """Estimate finite-partition alpha coefficients for generic state spaces."""
+    ensemble = _validate_generic_ensemble(trajectories)
+    if isinstance(transient, bool) or not isinstance(transient, int) or transient < 0:
+        raise ValueError("transient must be a non-negative integer.")
+    n = min(len(points) for points in ensemble) - transient
+    if n < 8:
+        raise ValueError("Transient leaves fewer than eight common samples.")
+    if isinstance(max_lag, bool) or not isinstance(max_lag, int) or max_lag < 1:
+        raise ValueError("max_lag must be a positive integer.")
+    if isinstance(bins_per_dimension, bool) or not isinstance(bins_per_dimension, int) or not 2 <= bins_per_dimension <= 4:
+        raise ValueError("bins_per_dimension must be an integer between 2 and 4.")
+    n_cells = bins_per_dimension ** ensemble[0].shape[1]
+    if n_cells > 16:
+        raise ValueError("Exact finite-partition alpha calculation is limited to 16 cells; reduce bins or state dimension.")
+    labels = [
+        symbolize_trajectory(points[transient:transient+n], bounds,
+                             bins_per_dimension=bins_per_dimension,
+                             periodic_axes=periodic_axes)
+        for points in ensemble
+    ]
+    lag_max = min(max_lag, (n - 1) // 2)
+    rows = []
+    for lag in range(1, lag_max + 1):
+        origins = np.concatenate([sequence[:-lag] for sequence in labels])
+        destinations = np.concatenate([sequence[lag:] for sequence in labels])
+        joint_counts = np.zeros((n_cells, n_cells), dtype=float)
+        np.add.at(joint_counts, (origins, destinations), 1.0)
+        total = float(len(origins))
+        joint = joint_counts / total
+        p_origin = joint.sum(axis=1)
+        p_destination = joint.sum(axis=0)
+        delta = joint - np.outer(p_origin, p_destination)
+        rows.append({
+            "lag": lag,
+            "finite_partition_alpha": _finite_partition_alpha_generic(delta),
+            "max_cell_pair_deviation": float(np.max(np.abs(delta))),
+            "pooled_pairs": int(total),
+            "occupied_origin_cells": int(np.count_nonzero(p_origin)),
+            "occupied_destination_cells": int(np.count_nonzero(p_destination)),
+        })
+    return {
+        "diagnostic": "finite_partition_strong_mixing_alpha_screen",
+        "n_trajectories": len(ensemble),
+        "common_samples_per_trajectory": int(n),
+        "partition_cells": n_cells,
+        "bins_per_dimension": bins_per_dimension,
+        "max_lag": lag_max,
+        "lagged_alpha_coefficients": rows,
+        "interpretation": (
+            "These are finite-lag alpha-coefficient estimates for one declared "
+            "finite partition and a sampled ensemble. They do not take the "
+            "supremum over all measurable sets and cannot establish strong mixing."
+        ),
+    }
