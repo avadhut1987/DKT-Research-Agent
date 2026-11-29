@@ -171,8 +171,11 @@ if submitted:
         variables = tuple(item.strip() for item in variables_text.split(",") if item.strip())
         equations = tuple(line.strip() for line in equations_text.splitlines() if line.strip())
         parameters = json.loads(parameters_text or "{}")
+        reference_averages = json.loads(reference_averages_text or "{}")
         if not isinstance(parameters, dict):
             raise ValueError("Parameters must be a JSON object.")
+        if not isinstance(reference_averages, dict):
+            raise ValueError("Reference averages must be a JSON object.")
         initial = [float(item.strip()) for item in initial_text.split(",") if item.strip()]
         bounds: list[tuple[float, float]] | None = None
         if bounds_text.strip():
@@ -203,11 +206,7 @@ if submitted:
             for axis, variable in enumerate(system.state_variables):
                 if variable in reference_averages:
                     key = f"x{axis + 1}"
-                    measured = (
-                        report["birkhoff_ensemble_diagnostics"][key]["mean_of_trajectory_averages"]
-                        if len(initial_states) > 1 else
-                        report["birkhoff_observable_diagnostics"][key]["time_average"]
-                    )
+                    measured = report["birkhoff_observable_diagnostics"][key]["time_average"]
                     reference = float(reference_averages[variable])
                     reference_comparison[variable] = {
                         "reference_average": reference,
