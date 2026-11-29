@@ -45,6 +45,32 @@ inconclusive, not applicable, or not implemented. Finite data cannot prove
 topological density, ergodicity, weak/strong mixing, the K property, or Bernoulli
 isomorphism.
 
+## Trusted simulation adapters
+
+The adapter registry is the execution boundary. Built-in, reviewed examples currently
+include the standard map, Arnold cat map, logistic map, tent map, and circle map.
+A trusted project developer can register another adapter against the documented
+call contract. User-pasted code and code retrieved from a URL are stored and
+reviewed as text; they are never dynamically imported or executed.
+
+A trajectory adapter must return exactly $N+1$ finite state vectors for $N$ steps,
+including the supplied initial state at index zero. The registry validates the
+shape, dimension and finite values before saving a CSV record.
+
+## Generic finite-data diagnostics
+
+For an ensemble CSV with a trajectory identifier column, the general engine
+supports coordinate-resolved Birkhoff-average comparisons and generic weak-mixing
+correlation screens, given justified invariant-measure coordinate means. A
+user-declared bounded partition supports finite-partition strong-mixing alpha
+screens (currently limited to at most 16 cells for exact finite-algebra
+maximization). Symbolic partition screens report block entropies and lagged
+mutual information for K-system and Bernoulli investigations.
+
+These diagnostics do not silently assume spherical geometry or uniform area
+measure. Every state-space bound, periodic coordinate, invariant mean, partition,
+trajectory grouping and sampling convention must be supplied or justified.
+
 ## Generality boundary
 
 The shared interface defines system metadata, validates input, and reports which
