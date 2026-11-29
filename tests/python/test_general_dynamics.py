@@ -170,3 +170,24 @@ def test_large_power_expression_fails_as_a_bounded_numeric_error():
     )
     with pytest.raises(ValueError):
         generate_trajectory(system, [0.0], 3)
+
+
+
+def test_explicit_time_dependence_for_maps_and_ode_flows():
+    discrete = DynamicalSystem(
+        name="Time-dependent map",
+        kind="map",
+        state_variables=("x",),
+        equations=("x + t",),
+    )
+    map_path = generate_trajectory(discrete, [0.0], 3)
+    assert np.allclose(map_path[:, 0], [0.0, 0.0, 1.0, 3.0])
+
+    flow = DynamicalSystem(
+        name="Time-dependent ODE",
+        kind="flow",
+        state_variables=("x",),
+        equations=("t",),
+    )
+    flow_path = generate_trajectory(flow, [0.0], 100, dt=0.01)
+    assert flow_path[-1, 0] == pytest.approx(0.5, rel=1e-7, abs=1e-8)
