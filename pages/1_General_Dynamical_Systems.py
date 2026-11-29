@@ -269,6 +269,21 @@ if run:
     )
     if system.source_url:
         st.markdown(f"Source: {system.source_url}")
+        if st.button("Inspect linked paper with Agent AI (read-only)", type="secondary"):
+            prompt = (
+                "Inspect this primary research source for the dynamical system definition. "
+                "Use read-only scholarly discovery and paper inspection only; do not run simulations. "
+                "Extract equations, state variables, parameter conventions, state space, time variable, "
+                "and invariant measure only when supported by the source. Cite the exact paper identifier "
+                "and flag inaccessible or ambiguous information. Source: " + system.source_url
+            )
+            with st.spinner("Inspecting the linked research source..."):
+                response = get_research_agent().invoke({
+                    "messages": [HumanMessage(content=prompt)]
+                })
+            final_message = response["messages"][-1]
+            st.markdown(final_message.content if isinstance(final_message.content, str)
+                        else str(final_message.content))
     if report.get("birkhoff_reference_comparison"):
         st.markdown("**Birkhoff averages versus supplied invariant-measure references**")
         st.dataframe(pd.DataFrame([
