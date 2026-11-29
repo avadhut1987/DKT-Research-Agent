@@ -401,8 +401,9 @@ def simulate_trusted_dynamical_system(
 ) -> str:
     """Run a registered, trusted general dynamical-system adapter and save its
     trajectory CSV under results/user_uploads/. This never executes user code.
-    Available built-ins: standard_map, arnold_cat_map, logistic_map, tent_map,
-    circle_map. Parameters and initial state are JSON.
+    Available built-ins include standard_map, arnold_cat_map, logistic_map, tent_map,
+    circle_map, harmonic_oscillator, lorenz_flow, rossler_flow and duffing_oscillator.
+    Parameters and initial state are JSON.
     """
     import hashlib
     from dkt_agent.dynamical_system_adapters import simulate_registered_system
