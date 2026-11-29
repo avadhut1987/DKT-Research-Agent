@@ -592,22 +592,35 @@ def _render_execution(campaign: dict) -> None:
                 "Evolution type", ["map", "flow"],
                 format_func=lambda value: "Discrete-time map" if value == "map" else "Continuous-time ODE",
             )
-            variables_json = st.text_input(
-                "State variables (JSON array)", value='["theta", "p"]'
+            st.caption(
+                "Define the model using the fields below. Structured JSON is kept in "
+                "advanced settings so it does not clutter the ordinary research workflow."
             )
-            equations_json = st.text_area(
-                "Evolution equations (JSON array, same order as variables)",
-                value='["(theta + p + K*sin(theta)) % (2*pi)", "p + K*sin(theta)"]',
-                height=100,
-            )
-            parameters_json = st.text_input(
-                "Parameters (JSON object)", value='{"K": 0.9}'
-            )
-            initial_json = st.text_input(
-                "Initial state or ensemble (JSON array)",
-                value="[0.1, 0.2]",
-                help='For an ensemble use e.g. [[0.1, 0.2], [0.2, 0.3]].',
-            )
+            with st.expander("Advanced structured model inputs (JSON)", expanded=False):
+                variables_json = st.text_input(
+                    "State variables", value='["theta", "p"]'
+                )
+                equations_json = st.text_area(
+                    "Evolution equations (same order as state variables)",
+                    value='["(theta + p + K*sin(theta)) % (2*pi)", "p + K*sin(theta)"]',
+                    height=100,
+                )
+                parameters_json = st.text_input(
+                    "Model parameters", value='{"K": 0.9}'
+                )
+                initial_json = st.text_input(
+                    "Initial state or ensemble",
+                    value="[0.1, 0.2]",
+                    help='For an ensemble use e.g. [[0.1, 0.2], [0.2, 0.3]].',
+                )
+                bounds_json = st.text_input(
+                    "State-space bounds",
+                    value="[]",
+                    help='Example: [[0, 1], [-2, 2]].',
+                )
+                reference_averages_json = st.text_input(
+                    "Known invariant-measure averages (optional)", value="{}"
+                )
             c1, c2, c3 = st.columns(3)
             with c1:
                 steps = st.number_input("Steps / intervals", min_value=3, max_value=200000, value=10000, step=1000)
@@ -616,19 +629,11 @@ def _render_execution(campaign: dict) -> None:
                 max_lag = st.number_input("Maximum correlation lag", min_value=1, max_value=10000, value=200)
                 bins = st.number_input("Partition bins per coordinate", min_value=2, max_value=100, value=20)
             with c3:
-                bounds_json = st.text_input(
-                    "State-space bounds (JSON list)",
-                    value="[]",
-                    help='Example: [[0, 1], [-2, 2]].',
-                )
                 source_url = st.text_input("Source paper / DOI / arXiv URL")
             state_space_note = st.text_input("State space / domain", placeholder="e.g. torus, unit square, R^3")
             topology_note = st.text_input("Topology", placeholder="e.g. torus, sphere, Euclidean")
             invariant_measure_note = st.text_input(
                 "Invariant measure (if known)", placeholder="Do not assume one if unknown"
-            )
-            reference_averages_json = st.text_input(
-                "Known invariant-measure averages (optional JSON object)", value="{}"
             )
             submitted = st.form_submit_button(
                 "Retry interrupted dynamics analysis" if next_stage.get("status") == "interrupted" else "Run general dynamics analysis",
