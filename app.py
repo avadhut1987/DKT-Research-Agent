@@ -37,6 +37,8 @@ from dkt_agent.dynamical_systems import (
     DynamicalSystemSpec,
     assess_test_applicability,
     dense_exploration_diagnostic,
+    symbolize_trajectory,
+    symbolic_hierarchy_diagnostic,
     parse_json_object,
 )
 import matplotlib.pyplot as plt
@@ -1669,6 +1671,57 @@ with system_tab:
                         st.line_chart(curve[["coverage_fraction"]], height=260)
                         render_structured_data(coverage_result, title="Trajectory coverage report")
                         render_raw_json_expander(coverage_result, label="Coverage result (JSON)")
+
+                with st.expander("K-system and Bernoulli: symbolic evidence screens", expanded=False):
+                    st.caption(
+                        "A finite partition converts the state trajectory into a symbolic sequence. "
+                        "These screens estimate block entropy and lagged dependence; they cannot prove K or Bernoulli properties."
+                    )
+                    symbol_bins = st.slider(
+                        "Equal-width bins per state coordinate",
+                        min_value=2, max_value=6, value=2,
+                        key="general_symbol_bins",
+                    )
+                    max_block = st.slider(
+                        "Maximum symbolic block length",
+                        min_value=2, max_value=8, value=5,
+                        key="general_symbol_block",
+                    )
+                    max_symbol_lag = st.slider(
+                        "Maximum lag",
+                        min_value=1, max_value=100, value=20,
+                        key="general_symbol_lag",
+                    )
+                    if st.button("Run symbolic diagnostics", key="run_general_symbolic"):
+                        if not selected_columns:
+                            st.error("Select at least one state-coordinate column.")
+                        else:
+                            symbolic_bounds = json.loads(coverage_bounds_text)
+                            symbolic_periodic = json.loads(coverage_periodic_text)
+                            symbolic_points = trajectory_frame[selected_columns].apply(
+                                pd.to_numeric, errors="coerce"
+                            ).dropna().to_numpy(dtype=float)
+                            symbols = symbolize_trajectory(
+                                symbolic_points, symbolic_bounds,
+                                bins_per_dimension=symbol_bins,
+                                periodic_axes=symbolic_periodic,
+                            )
+                            symbolic_result = symbolic_hierarchy_diagnostic(
+                                symbols, max_block_length=max_block,
+                                max_lag=max_symbol_lag,
+                            )
+                            st.markdown("**Finite symbolic entropy and independence diagnostics**")
+                            st.metric(
+                                "Single-symbol entropy",
+                                f"{symbolic_result['single_symbol_entropy_bits']:.4g} bits",
+                            )
+                            entropy_frame = pd.DataFrame(symbolic_result["block_entropies"])
+                            st.line_chart(
+                                entropy_frame.set_index("block_length")[["entropy_per_symbol_bits"]],
+                                height=240,
+                            )
+                            render_structured_data(symbolic_result, title="K-system and Bernoulli evidence report")
+                            render_raw_json_expander(symbolic_result, label="Symbolic diagnostics (JSON)")
             except (ValueError, KeyError, pd.errors.ParserError) as exc:
                 st.error(f"Trajectory analysis could not be completed: {exc}")
     else:
