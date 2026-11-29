@@ -42,8 +42,8 @@ class ExpressionError(ValueError):
 def _evaluate(node: ast.AST, names: Mapping[str, Any]) -> Any:
     if isinstance(node, ast.Expression):
         return _evaluate(node.body, names)
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-        return node.value
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return float(node.value)
     if isinstance(node, ast.Name):
         if node.id in names:
             return names[node.id]
@@ -70,12 +70,17 @@ def compile_expression(expression: str, allowed_names: set[str]):
     """Validate once and return a vectorized evaluator for one expression."""
     if not isinstance(expression, str) or not expression.strip():
         raise ExpressionError("Every equation must be a non-empty expression.")
+    if len(expression) > 512:
+        raise ExpressionError("Equation is too long (maximum 512 characters).")
     try:
         tree = ast.parse(expression.strip(), mode="eval")
     except SyntaxError as exc:
         raise ExpressionError(f"Invalid equation syntax: {exc.msg}") from exc
 
-    for node in ast.walk(tree):
+    nodes = list(ast.walk(tree))
+    if len(nodes) > 128:
+        raise ExpressionError("Equation is too complex (maximum 128 syntax nodes).")
+    for node in nodes:
         if isinstance(node, ast.Name):
             if node.id not in allowed_names | set(_FUNCTIONS) | set(_CONSTANTS):
                 raise ExpressionError(f"Unknown symbol: {node.id}")
