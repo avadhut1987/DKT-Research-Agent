@@ -15,7 +15,7 @@ def test_standard_map_declarative_trajectory_is_finite():
         name="Standard map",
         kind="map",
         state_variables=("theta", "p"),
-        equations=("theta + p + K*sin(theta)", "p + K*sin(theta)"),
+        equations=("(theta + p + K*sin(theta)) % (2*pi)", "p + K*sin(theta)"),
         parameters={"K": 0.9},
     )
     trajectory = generate_trajectory(system, [0.1, 0.2], 100)
