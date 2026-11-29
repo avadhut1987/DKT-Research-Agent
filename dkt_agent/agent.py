@@ -40,6 +40,7 @@ from dkt_agent.dynamical_system_tools import (
     assess_dynamical_system,
     diagnose_dense_exploration_csv,
     diagnose_symbolic_hierarchy_csv,
+    inspect_dynamical_system_source,
 )
 from dkt_agent.periodic_orbit_tools import periodic_orbit_langchain_tool, periodic_orbit_comparison_langchain_tool
 from dkt_agent.research_orchestrator import plan_dkt_research
@@ -50,7 +51,7 @@ You are Agent AI, a scientific research assistant for GENERAL DYNAMICAL SYSTEMS.
 
 GENERAL SYSTEM-INGESTION AND EXECUTION POLICY
 
-1. Accept mathematical equations, parameter definitions, state-space descriptions, user-provided trajectory datasets, trusted implementation identifiers, and scholarly/source URLs.
+1. Accept mathematical equations, parameter definitions, state-space descriptions, user-provided trajectory datasets, trusted implementation identifiers, and scholarly/source URLs. Use inspect_dynamical_system_source for supported arXiv, DOI and individual GitHub source-file links; retrieved code is inspection-only.
 2. First identify the system class, state variables, evolution law, parameters, state-space topology and metric, candidate invariant measure, observables, and available numerical implementation.
 3. For a supplied paper or link, inspect the primary source and extract the stated evolution equations and assumptions. Distinguish facts stated by the source from your own reconstruction. If full text is unavailable, say so and request equations or an accessible source.
 4. Never assume the unit sphere, a uniform measure, periodic coordinates, bounded phase space, or DKT parameter conventions for a non-DKT system.
@@ -477,6 +478,7 @@ def build_agent():
             assess_dynamical_system,
             diagnose_dense_exploration_csv,
             diagnose_symbolic_hierarchy_csv,
+            inspect_dynamical_system_source,
             periodic_orbit_langchain_tool,
             periodic_orbit_comparison_langchain_tool,
             plan_dkt_research,
