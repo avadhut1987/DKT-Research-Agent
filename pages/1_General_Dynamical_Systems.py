@@ -20,6 +20,7 @@ from dkt_agent.dynamics import (
     analyze_trajectory,
     generate_trajectory,
 )
+from dkt_agent.dynamics.examples import SYSTEM_EXAMPLES
 
 @st.cache_resource(show_spinner=False)
 def get_research_agent():
@@ -185,46 +186,88 @@ if uploaded_result:
         key="uploaded_trajectory_json",
     )
 
+st.subheader("Choose a starting model")
+st.caption(
+    "Select a reviewed example to prefill the equations, parameters and initial "
+    "state. You can edit every field, or choose Custom to enter your own dynamics."
+)
+selected_example = st.selectbox(
+    "Model template",
+    list(SYSTEM_EXAMPLES),
+    index=1,
+    key="general_dynamics_example",
+)
+example = SYSTEM_EXAMPLES[selected_example]
+preset_key = selected_example.lower().replace(" ", "_").replace("(", "").replace(")", "")
+
 with st.form("general_dynamics_definition"):
     left, right = st.columns(2)
     with left:
-        system_name = st.text_input("System name", value="Standard map")
+        system_name = st.text_input(
+            "System name", value=example["name"], key=f"system_name_{preset_key}"
+        )
         system_kind = st.selectbox(
             "Evolution type", ["map", "flow"],
+            index=0 if example["kind"] == "map" else 1,
             format_func=lambda value: "Discrete-time map" if value == "map"
             else "Continuous-time flow (ODE)",
+            key=f"system_kind_{preset_key}",
         )
         variables_text = st.text_input(
-            "State variables (comma-separated)", value="theta, p"
+            "State variables (comma-separated)",
+            value=example["state_variables"],
+            key=f"state_variables_{preset_key}",
         )
         equations_text = st.text_area(
             "Evolution equations (one per variable, in the same order)",
-            value="(theta + p + K*sin(theta)) % (2*pi)\np + K*sin(theta)",
+            value=example["equations"],
             height=130,
+            key=f"equations_{preset_key}",
         )
     with right:
         parameters_text = st.text_area(
-            "Parameters (JSON object)", value='{"K": 0.9}', height=90
+            "Parameters (JSON object)",
+            value=json.dumps(example["parameters"], indent=2),
+            height=90,
+            key=f"parameters_{preset_key}",
         )
-        initial_text = st.text_input("Initial state (comma-separated)", value="0.1, 0.2")
+        initial_text = st.text_input(
+            "Initial state (comma-separated)",
+            value=example["initial_state"],
+            key=f"initial_state_{preset_key}",
+        )
         steps = st.number_input("Steps / sampled intervals", min_value=10,
                                 max_value=200_000, value=10000, step=1000)
-        dt = st.number_input("ODE sample interval (flow only)", min_value=0.000001,
-                             max_value=100.0, value=0.01, format="%.6g")
+        dt = st.number_input(
+            "ODE sample interval (flow only)", min_value=0.000001,
+            max_value=100.0, value=float(example["dt"]), format="%.6g",
+            key=f"dt_{preset_key}",
+        )
         max_lag = st.number_input("Maximum correlation lag", min_value=1,
                                   max_value=10000, value=200, step=10)
         bins = st.number_input("Partition bins per coordinate", min_value=2,
                                max_value=100, value=20)
     bounds_text = st.text_input(
         "Optional state-space bounds (JSON list of [min, max] pairs)",
-        value="",
+        value=example["bounds"],
         placeholder='For example: [[0, 1]] or [[-3.14, 3.14], [-5, 5]]',
+        key=f"bounds_{preset_key}",
     )
-    state_space_note = st.text_input("State space / domain", placeholder="e.g. cylinder, unit square, R^3")
-    topology_note = st.text_input("State-space topology", placeholder="e.g. torus, sphere, Euclidean")
+    state_space_note = st.text_input(
+        "State space / domain", value=example["domain"],
+        placeholder="e.g. cylinder, unit square, R^3",
+        key=f"domain_{preset_key}",
+    )
+    topology_note = st.text_input(
+        "State-space topology", value=example["topology"],
+        placeholder="e.g. torus, sphere, Euclidean",
+        key=f"topology_{preset_key}",
+    )
     invariant_measure_note = st.text_input(
         "Invariant measure (if known; do not guess)",
+        value=example["invariant_measure"],
         placeholder="e.g. normalized Lebesgue area, SRB measure, unknown",
+        key=f"invariant_measure_{preset_key}",
     )
     reference_averages_text = st.text_input(
         "Known invariant-measure averages (optional JSON object)",
