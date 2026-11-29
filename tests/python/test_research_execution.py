@@ -469,3 +469,12 @@ class TestResearchExecution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_general_dynamics_tool_is_registered_for_supervised_execution():
+    from dkt_agent.research_execution import TOOL_MODES, _resolve_tool
+
+    assert TOOL_MODES["analyze_user_defined_dynamics"] == "new_numerical_data"
+    tool = _resolve_tool("analyze_user_defined_dynamics")
+    assert tool.name == "analyze_user_defined_dynamics"
