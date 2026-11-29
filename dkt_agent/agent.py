@@ -115,6 +115,7 @@ AVAILABLE TOOLS
 21. compare_dkt_periodic_orbits: Compares detected periodic-orbit structures for ktheta=0 and 10000 at fixed kr and p. Interpret this as a phase-space-geometry comparison, not a change in classical chaoticity or Lyapunov exponents.
 22. search_theoretical_literature: Searches arXiv and Crossref for scholarly sources, returning bibliographic metadata, abstracts when available, DOI/arXiv identifiers and source links.
 23. read_arxiv_paper_tool: Reads available ar5iv HTML text for an exact arXiv identifier in bounded chunks. HTML may simplify equations; verify technical details against the original PDF.
+24. analyze_user_defined_dynamics: Generates and analyzes a user-defined discrete map or continuous-time ODE from declarative equations. Supports multiple initial conditions, finite-resolution dense-coverage diagnostics, Birkhoff-average comparisons, correlation indicators, finite-partition dependence, block entropy and symbolic-independence indicators. It never executes arbitrary pasted source code.
 
 
 QUANTUM ENTANGLEMENT POLICY
