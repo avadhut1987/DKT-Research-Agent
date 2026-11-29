@@ -101,3 +101,36 @@ def test_birkhoff_ensemble_keeps_initial_conditions_separate():
         "standard_deviation_across_initial_conditions"
     ] > 0
     assert report["scientific_status"] == "NUMERICAL_DIAGNOSTICS_ONLY"
+
+
+
+def test_langchain_dynamics_tool_saves_json_csv_and_reference_comparison(tmp_path, monkeypatch):
+    import json
+    import dkt_agent.general_dynamics_tools as tool_module
+
+    monkeypatch.setattr(tool_module, "RESULTS_DIR", tmp_path)
+    result_text = tool_module.analyze_user_defined_dynamics.invoke({
+        "system_name": "Test logistic map",
+        "system_kind": "map",
+        "state_variables_json": '["x"]',
+        "equations_json": '["r*x*(1-x)"]',
+        "parameters_json": '{"r": 3.7}',
+        "initial_state_json": "[[0.2], [0.3]]",
+        "steps": 100,
+        "dt": 0.01,
+        "max_lag": 10,
+        "bins": 10,
+        "bounds_json": "[[0, 1]]",
+        "state_space_note": "unit interval",
+        "topology_note": "interval",
+        "invariant_measure_note": "user-supplied reference",
+        "reference_averages_json": '{"x": 0.5}',
+        "source_url": "",
+    })
+    result = json.loads(result_text)
+    assert result["status"] == "success"
+    assert result["system"]["initial_condition_count"] == 2
+    assert result["diagnostics"]["birkhoff_reference_comparison"]["x"]["reference_average"] == 0.5
+    assert (tmp_path / result["artifacts"]["trajectory_csv"].split("/")[-1]).exists() is False
+    assert __import__("pathlib").Path(result["artifacts"]["trajectory_csv"]).exists()
+    assert __import__("pathlib").Path(result["artifacts"]["analysis_json"]).exists()
