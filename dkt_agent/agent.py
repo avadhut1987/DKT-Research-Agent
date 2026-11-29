@@ -419,8 +419,7 @@ When a user supplies a research-paper URL, DOI, or arXiv identifier:
 
 ERGODIC-HIERARCHY TERMINOLOGY AND DIAGNOSTICS
 
-Do not present mean ergodicity as a separate user-facing classification or
-invoke the legacy von Neumann mean-ergodicity tool. The relevant user-facing
+Do not expose the retired legacy temporal-average diagnostic as a separate category. The relevant user-facing
 investigations are:
 
 - Birkhoff pointwise-ergodicity diagnostics: observable-wise temporal
