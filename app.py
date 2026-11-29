@@ -34,6 +34,10 @@ from dkt_agent.streamlit_mixing_dashboard import render_mixing_hierarchy_dashboa
 from dkt_agent.periodic_orbit_dashboard import render_periodic_orbit_panel
 from dkt_agent.research_studio import render_research_studio
 from dkt_agent.streamlit_rendering import render_structured_data, render_raw_json_expander
+from dkt_agent.dynamical_system_adapters import (
+    list_system_adapters,
+    simulate_registered_system,
+)
 from dkt_agent.dynamical_systems import (
     DynamicalSystemSpec,
     assess_test_applicability,
@@ -1650,6 +1654,85 @@ with system_tab:
                     )
         show_workspace_result("general_system_source")
         show_workspace_result("general_system_source_code")
+
+        with st.expander("Generate a trajectory with a trusted adapter", expanded=False):
+            adapters = list_system_adapters()
+            adapter_identifier = st.selectbox(
+                "Numerical dynamics adapter",
+                options=list(adapters),
+                format_func=lambda key: f"{key} — {adapters[key]}",
+                key="general_adapter_identifier",
+            )
+            default_initial = {
+                "standard_map": "[1.0, 0.5]",
+                "arnold_cat_map": "[0.1, 0.2]",
+                "logistic_map": "[0.2]",
+                "tent_map": "[0.2]",
+                "circle_map": "[0.2]",
+            }
+            default_parameters = {
+                "standard_map": {"K": 1.0},
+                "arnold_cat_map": {},
+                "logistic_map": {"r": 4.0},
+                "tent_map": {"mu": 2.0},
+                "circle_map": {"omega": 0.5, "K": 0.2},
+            }
+            initial_state_json = st.text_input(
+                "Initial state — JSON array",
+                value=default_initial[adapter_identifier],
+                key="general_adapter_initial_state",
+            )
+            adapter_parameters_json = st.text_input(
+                "Adapter parameters — JSON object",
+                value=json.dumps(
+                    dict(specification.parameters)
+                    if specification.parameters else default_parameters[adapter_identifier]
+                ),
+                key="general_adapter_parameters",
+            )
+            adapter_nsteps = st.number_input(
+                "Number of iterations", min_value=1, max_value=200000,
+                value=5000, step=500, key="general_adapter_nsteps",
+            )
+            if st.button("Generate trajectory", key="run_trusted_adapter", type="primary"):
+                try:
+                    initial_state = json.loads(initial_state_json)
+                    adapter_parameters = parse_json_object(
+                        adapter_parameters_json, field_name="adapter parameters"
+                    )
+                    adapter_result = simulate_registered_system(
+                        adapter_identifier, initial_state, adapter_parameters,
+                        nsteps=int(adapter_nsteps),
+                    )
+                    adapter_points = adapter_result.pop("trajectory")
+                    adapter_columns = (
+                        list(specification.state_variables)
+                        if len(specification.state_variables) == adapter_points.shape[1]
+                        else [f"x{index}" for index in range(adapter_points.shape[1])]
+                    )
+                    adapter_frame = pd.DataFrame(adapter_points, columns=adapter_columns)
+                    adapter_frame.insert(0, "step", range(len(adapter_frame)))
+                    adapter_dir = Path("results") / "user_uploads"
+                    adapter_dir.mkdir(parents=True, exist_ok=True)
+                    adapter_digest = hashlib.sha256(
+                        (adapter_identifier + initial_state_json + adapter_parameters_json + str(adapter_nsteps)).encode("utf-8")
+                    ).hexdigest()[:16]
+                    adapter_path = adapter_dir / f"{adapter_identifier}_{adapter_digest}.csv"
+                    adapter_frame.to_csv(adapter_path, index=False)
+                    st.session_state["general_system_last_trajectory_csv"] = adapter_path.as_posix()
+                    st.success(f"Trajectory generated: {adapter_path.as_posix()}")
+                    st.metric("Recorded states", len(adapter_frame))
+                    st.line_chart(adapter_frame.set_index("step")[adapter_columns], height=280)
+                    st.download_button(
+                        "Download generated trajectory CSV",
+                        data=adapter_frame.to_csv(index=False).encode("utf-8"),
+                        file_name=adapter_path.name,
+                        mime="text/csv",
+                        key="download_general_adapter_trajectory",
+                    )
+                    render_raw_json_expander(adapter_result, label="Simulation metadata (JSON)")
+                except (ValueError, TypeError, RuntimeError, json.JSONDecodeError) as exc:
+                    st.error(f"Trajectory generation failed: {exc}")
 
         st.markdown("#### Analyze a trajectory dataset")
         st.caption(
