@@ -148,3 +148,25 @@ def test_fixed_point_trajectory_has_nonzero_finite_partition_coverage():
     report = analyze_trajectory(trajectory, bins=10)
     assert report["dense_exploration"]["occupied_partition_cells"] == 1
     assert report["dense_exploration"]["coverage_fraction"] == 0.1
+
+
+
+def test_equation_parser_rejects_oversized_expressions():
+    with pytest.raises(SystemDefinitionError):
+        DynamicalSystem(
+            name="Oversized expression",
+            kind="map",
+            state_variables=("x",),
+            equations=("x + " + "1+" * 300 + "1",),
+        )
+
+
+def test_large_power_expression_fails_as_a_bounded_numeric_error():
+    system = DynamicalSystem(
+        name="Large power",
+        kind="map",
+        state_variables=("x",),
+        equations=("10**10000",),
+    )
+    with pytest.raises(ValueError):
+        generate_trajectory(system, [0.0], 3)
