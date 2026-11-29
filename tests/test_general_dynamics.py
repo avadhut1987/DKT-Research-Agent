@@ -5,6 +5,7 @@ from dkt_agent.dynamics import (
     DynamicalSystem,
     SystemDefinitionError,
     analyze_trajectory,
+    analyze_trajectory_ensemble,
     generate_trajectory,
 )
 
@@ -80,3 +81,23 @@ def test_bad_initial_dimension_is_rejected():
     )
     with pytest.raises(SystemDefinitionError):
         generate_trajectory(system, [1.0], 10)
+
+
+
+def test_birkhoff_ensemble_keeps_initial_conditions_separate():
+    system = DynamicalSystem(
+        name="Contracting map",
+        kind="map",
+        state_variables=("x",),
+        equations=("0.5*x",),
+    )
+    paths = np.stack([
+        generate_trajectory(system, [1.0], 100),
+        generate_trajectory(system, [-1.0], 100),
+    ])
+    report = analyze_trajectory_ensemble(paths, bins=10, bounds=[(-1, 1)])
+    assert report["initial_condition_count"] == 2
+    assert report["birkhoff_ensemble_diagnostics"]["x1"][
+        "standard_deviation_across_initial_conditions"
+    ] > 0
+    assert report["scientific_status"] == "NUMERICAL_DIAGNOSTICS_ONLY"
