@@ -75,7 +75,7 @@ with st.form("general_dynamics_definition"):
         )
         initial_text = st.text_input("Initial state (comma-separated)", value="0.1, 0.2")
         steps = st.number_input("Steps / sampled intervals", min_value=10,
-                                max_value=2_000_000, value=10000, step=1000)
+                                max_value=200_000, value=10000, step=1000)
         dt = st.number_input("ODE sample interval (flow only)", min_value=0.000001,
                              max_value=100.0, value=0.01, format="%.6g")
         max_lag = st.number_input("Maximum correlation lag", min_value=1,
