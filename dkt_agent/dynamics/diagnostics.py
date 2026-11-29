@@ -171,19 +171,27 @@ def analyze_trajectory(
 
     # Empirical partition entropy and block-independence diagnostics are
     # meaningful only relative to the selected finite partition.
+    labels = np.full(len(data), -1, dtype=int)
     if len(clipped):
         symbols = np.minimum((clipped * bins).astype(int), bins - 1)
-        _, labels, counts = np.unique(
+        _, inside_labels, counts = np.unique(
             symbols, axis=0, return_inverse=True, return_counts=True
         )
-        probabilities = counts / len(labels)
+        labels[inside] = inside_labels
+        outside_count = int(np.sum(~inside))
+        if outside_count:
+            labels[~inside] = len(counts)  # explicit outside-bounds partition atom
+            counts = np.append(counts, outside_count)
+        probabilities = counts / len(data)
         partition_entropy = float(-np.sum(probabilities * np.log(probabilities)))
-        # H <= d log(bins); this normalization avoids allocating bins**d cells.
+        # Include the optional outside atom in the finite-partition entropy bound.
+        partition_atom_count = total_cells + int(outside_count > 0)
         normalized_partition_entropy = (
-            partition_entropy / (dimension * np.log(bins))
+            partition_entropy / np.log(partition_atom_count)
+            if partition_atom_count > 1 else 0.0
         )
     else:
-        labels = np.array([], dtype=int)
+        labels[:] = 0  # all samples belong to the outside-bounds atom
         partition_entropy = 0.0
         normalized_partition_entropy = 0.0
 
