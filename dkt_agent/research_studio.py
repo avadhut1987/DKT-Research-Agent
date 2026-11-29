@@ -597,7 +597,7 @@ def _render_execution(campaign: dict) -> None:
             )
             equations_json = st.text_area(
                 "Evolution equations (JSON array, same order as variables)",
-                value='["theta + p + K*sin(theta)", "p + K*sin(theta)"]',
+                value='["(theta + p + K*sin(theta)) % (2*pi)", "p + K*sin(theta)"]',
                 height=100,
             )
             parameters_json = st.text_input(
