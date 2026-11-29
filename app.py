@@ -1669,6 +1669,10 @@ with system_tab:
                 "logistic_map": "[0.2]",
                 "tent_map": "[0.2]",
                 "circle_map": "[0.2]",
+                "harmonic_oscillator": "[1.0, 0.0]",
+                "lorenz_flow": "[1.0, 1.0, 1.0]",
+                "rossler_flow": "[1.0, 1.0, 1.0]",
+                "duffing_oscillator": "[0.1, 0.0]",
             }
             default_parameters = {
                 "standard_map": {"K": 1.0},
@@ -1676,6 +1680,10 @@ with system_tab:
                 "logistic_map": {"r": 4.0},
                 "tent_map": {"mu": 2.0},
                 "circle_map": {"omega": 0.5, "K": 0.2},
+                "harmonic_oscillator": {"omega": 1.0, "dt": 0.01},
+                "lorenz_flow": {"sigma": 10.0, "rho": 28.0, "beta": 2.6666666667, "dt": 0.01},
+                "rossler_flow": {"a": 0.2, "b": 0.2, "c": 5.7, "dt": 0.01},
+                "duffing_oscillator": {"delta": 0.2, "alpha": -1.0, "beta": 1.0, "gamma": 0.3, "omega": 1.2, "dt": 0.01},
             }
             if st.session_state.get("general_adapter_last") != adapter_identifier:
                 st.session_state["general_adapter_initial_state"] = default_initial[adapter_identifier]
