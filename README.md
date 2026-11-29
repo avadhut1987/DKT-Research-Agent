@@ -152,7 +152,7 @@ The general dynamical-systems workbench accepts trajectory CSV files for arbitra
 
 This is a finite-resolution geometric diagnostic. It does not prove that an orbit is dense and must not be used as a substitute for Birkhoff ergodicity.
 
-### 3. Correlation and mixing-hierarchy diagnostics
+### 4. Correlation and mixing-hierarchy diagnostics
 
 The correlation tools calculate finite-record observable correlations and related time-averaged indicators. The combined DKT mixing diagnostic includes:
 
@@ -161,11 +161,11 @@ The correlation tools calculate finite-record observable correlations and relate
 
 The strong-mixing estimate depends on the chosen spherical partition, lag range, trajectory ensemble, and sampling procedure. It is not a computation of the supremum over all measurable sets.
 
-### 4. Symbolic K-system and Bernoulli evidence screens
+### 5. Symbolic K-system and Bernoulli evidence screens
 
 For a supplied trajectory and an explicitly declared rectangular partition, the workbench can construct a symbolic sequence and report finite block entropies, conditional-entropy increments and lagged symbol mutual information. These are useful exploratory screens, not proofs: a positive finite-partition entropy estimate does not establish the K property, and low observed mutual information does not establish Bernoulli isomorphism. A generating representation and appropriate measure-theoretic arguments are still required.
 
-### 5. Direction-dependent and spatially local questions
+### 6. Direction-dependent and spatially local questions
 
 The research planner can formulate investigations in which numerical behaviour differs across observables or Cartesian directions. Such questions should be evaluated observable by observable using the implemented Birkhoff-variance diagnostics. Mixing diagnostics can be added when requested and when suitable same-map trajectory data are available.
 
