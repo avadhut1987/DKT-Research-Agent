@@ -87,6 +87,13 @@ with st.form("general_dynamics_definition"):
         value="",
         placeholder='For example: [[0, 1]] or [[-3.14, 3.14], [-5, 5]]',
     )
+    state_space_note = st.text_input("State space / domain", placeholder="e.g. cylinder, unit square, R^3")
+    topology_note = st.text_input("State-space topology", placeholder="e.g. torus, sphere, Euclidean")
+    invariant_measure_note = st.text_input(
+        "Invariant measure (if known; do not guess)",
+        placeholder="e.g. normalized Lebesgue area, SRB measure, unknown",
+    )
+    source_url = st.text_input("Source paper / DOI / arXiv URL (optional)")
     submitted = st.form_submit_button("Generate trajectory and analyze", type="primary")
 
 if submitted:
@@ -110,6 +117,10 @@ if submitted:
             equations=equations,
             parameters={key: float(value) for key, value in parameters.items()},
             source="User-entered declarative equations",
+            state_space_note=state_space_note,
+            topology_note=topology_note,
+            invariant_measure_note=invariant_measure_note,
+            source_url=source_url,
         )
         with st.spinner("Generating trajectory and computing finite-data diagnostics..."):
             trajectory = generate_trajectory(
@@ -141,6 +152,13 @@ if run:
         else r"\dot{\mathbf{x}}=\mathbf{f}(\mathbf{x})"
     )
     st.write(f"**{system.name}** · {system.kind} · dimension {system.dimension}")
+    st.caption(
+        f"State space: {system.state_space_note or 'not specified'} · "
+        f"Topology: {system.topology_note or 'not specified'} · "
+        f"Invariant measure: {system.invariant_measure_note or 'not specified'}"
+    )
+    if system.source_url:
+        st.markdown(f"Source: {system.source_url}")
     st.code("\n".join(
         f"{name} {'=' if system.kind == 'map' else 'dot='} {equation}"
         for name, equation in zip(system.state_variables, system.equations)
