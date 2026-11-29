@@ -32,7 +32,13 @@ from dkt_agent.tools import (simulate_dkt, simulate_dkt_grid, run_entanglement_d
 from dkt_agent.streamlit_mixing_dashboard import render_mixing_hierarchy_dashboard
 from dkt_agent.periodic_orbit_dashboard import render_periodic_orbit_panel
 from dkt_agent.research_studio import render_research_studio
-from dkt_agent.streamlit_rendering import render_structured_data
+from dkt_agent.streamlit_rendering import render_structured_data, render_raw_json_expander
+from dkt_agent.dynamical_systems import (
+    DynamicalSystemSpec,
+    assess_test_applicability,
+    dense_exploration_diagnostic,
+    parse_json_object,
+)
 import matplotlib.pyplot as plt
 
 def filename_token(value: float | int) -> str:
@@ -67,7 +73,7 @@ def csv_with_metadata(
     return buffer.getvalue().encode("utf-8")
 
 st.set_page_config(
-    page_title="DKT Research Assistant",
+    page_title="Agent AI — Dynamical Systems Research",
     page_icon="⚛️",
     layout="wide",
 )
@@ -107,11 +113,14 @@ div[data-testid="stForm"], div[data-testid="stExpander"] {
 </style>
 """, unsafe_allow_html=True)
 
-st.title("⚛️ DKT Research Assistant")
+st.title("⚛️ Agent AI")
 st.caption(
-    "Classical dynamics  ·  Quantum entanglement  ·  Ergodic hierarchy  ·  Research evidence"
+    "General dynamical-systems research  ·  Ergodic hierarchy  ·  Nonlinear dynamics  ·  Quantum systems"
 )
-st.caption("Run classical and quantum simulations from the sidebar; their outputs are collected in the Simulation results tab.")
+st.caption(
+    "Investigate a mathematical model, trusted implementation, research source, or trajectory dataset. "
+    "The Double Kicked Top remains available as a fully supported specialist model."
+)
 
 
 def content_to_text(content: Any) -> str:
@@ -1482,10 +1491,188 @@ st.caption(
     "Explain and the main chat use the Gemini research agent."
 )
 
-simulation_results_tab, diagnose_tab, compare_tab, data_tab, research_studio_tab, explain_tab = st.tabs([
+simulation_results_tab, diagnose_tab, compare_tab, data_tab, research_studio_tab, explain_tab, system_tab = st.tabs([
     "Simulation results", "Diagnostics", "Comparisons",
-    "Data & evidence", "Research Studio", "Research assistant",
+    "Data & evidence", "Research Studio", "Research assistant", "Dynamical systems",
 ])
+
+# ------------------------------------------------------------------
+# GENERAL DYNAMICAL-SYSTEMS WORKBENCH
+# ------------------------------------------------------------------
+
+with system_tab:
+    st.subheader("General dynamical-system workbench")
+    st.caption(
+        "Describe any discrete map, continuous flow, hybrid model, quantum map, or trajectory dataset. "
+        "Equations and uploaded source code are treated as research material and are never executed automatically."
+    )
+
+    with st.form("general_system_specification_form"):
+        left, right = st.columns(2)
+        with left:
+            system_name = st.text_input("System name", placeholder="e.g. Standard map")
+            system_kind = st.selectbox(
+                "System type",
+                ["discrete_map", "continuous_flow", "hybrid", "quantum_map", "trajectory_data"],
+                format_func=lambda value: {
+                    "discrete_map": "Discrete-time map",
+                    "continuous_flow": "Continuous-time flow / ODE",
+                    "hybrid": "Hybrid dynamical system",
+                    "quantum_map": "Quantum map / Floquet system",
+                    "trajectory_data": "Trajectory dataset",
+                }[value],
+            )
+            state_variables_text = st.text_input(
+                "State variables (comma-separated)", placeholder="e.g. q, p"
+            )
+            source_url = st.text_input(
+                "Research source URL (optional)", placeholder="arXiv, DOI, journal or repository link"
+            )
+            implementation = st.text_input(
+                "Trusted adapter identifier (optional)",
+                placeholder="e.g. my_package.maps.standard_map",
+                help="An identifier only. The application does not dynamically import or execute it.",
+            )
+        with right:
+            equations_text = st.text_area(
+                "Evolution equations (one per line)",
+                height=120,
+                placeholder="p_{n+1} = p_n + K sin(q_n)\nq_{n+1} = q_n + p_{n+1}",
+            )
+            parameters_text = st.text_area(
+                "Parameters — JSON object", value="{}", height=85,
+                help='Example: {"K": 1.2, "dt": 0.01}',
+            )
+            bounds_text = st.text_area(
+                "State-space bounds — JSON array (optional)",
+                value="",
+                height=65,
+                placeholder="[[0, 6.283185307], [0, 6.283185307]]",
+                help="One [minimum, maximum] pair for each state variable.",
+            )
+            periodic_axes_text = st.text_input(
+                "Periodic coordinate indices — JSON array", value="[]",
+                help="Zero-based indices, e.g. [0, 1].",
+            )
+            invariant_measure = st.text_input(
+                "Invariant measure (if known)", placeholder="e.g. normalized Lebesgue area measure"
+            )
+        submitted = st.form_submit_button("Validate system specification", type="primary")
+
+    if submitted:
+        try:
+            parameters = parse_json_object(parameters_text, field_name="parameters")
+            bounds = json.loads(bounds_text) if bounds_text.strip() else None
+            periodic_axes = json.loads(periodic_axes_text)
+            specification = DynamicalSystemSpec.from_mapping({
+                "name": system_name,
+                "kind": system_kind,
+                "state_variables": [item.strip() for item in state_variables_text.split(",") if item.strip()],
+                "equations": [line.strip() for line in equations_text.splitlines() if line.strip()],
+                "parameters": parameters,
+                "state_bounds": bounds,
+                "periodic_axes": periodic_axes,
+                "invariant_measure": invariant_measure or None,
+                "source_url": source_url or None,
+                "implementation": implementation or None,
+            })
+            st.session_state["general_dynamical_system_spec"] = specification.to_dict()
+            st.success("System specification validated.")
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            st.error(f"Could not validate the system specification: {exc}")
+
+    spec_payload = st.session_state.get("general_dynamical_system_spec")
+    if spec_payload:
+        specification = DynamicalSystemSpec.from_mapping(spec_payload)
+        with st.container(border=True):
+            st.markdown(f"**Active system: {specification.name}**")
+            st.caption(f"{specification.kind.replace('_', ' ').title()} · {len(specification.state_variables)} state variables")
+            if specification.equations:
+                st.markdown("**Evolution equations**")
+                for equation in specification.equations:
+                    st.latex(equation)
+            readiness = assess_test_applicability(specification)
+            readiness_rows = [
+                {
+                    "Investigation": key.replace("_", " ").title(),
+                    "Readiness": value["status"].replace("_", " "),
+                    "Prerequisites": "; ".join(value["requirements"]),
+                }
+                for key, value in readiness.items()
+            ]
+            st.markdown("**Scientific test readiness**")
+            st.dataframe(pd.DataFrame(readiness_rows), width="stretch", hide_index=True)
+            with st.expander("Assumptions and scientific limitations"):
+                for key, value in readiness.items():
+                    st.markdown(f"**{key.replace('_', ' ').title()}**")
+                    st.caption(value["limitation"])
+            render_raw_json_expander(spec_payload, label="Validated system specification (JSON)")
+
+        st.markdown("#### Analyze a trajectory dataset")
+        st.caption(
+            "Upload a CSV containing one row per sampled state. Select the state-coordinate columns "
+            "and provide a reference domain to quantify finite-resolution trajectory coverage."
+        )
+        uploaded_trajectory = st.file_uploader(
+            "Trajectory CSV", type=["csv"], key="general_system_trajectory_csv"
+        )
+        if uploaded_trajectory is not None:
+            try:
+                trajectory_frame = pd.read_csv(uploaded_trajectory)
+                default_columns = [
+                    name for name in specification.state_variables
+                    if name in trajectory_frame.columns
+                ]
+                selected_columns = st.multiselect(
+                    "State-coordinate columns",
+                    options=list(trajectory_frame.columns),
+                    default=default_columns,
+                    key="general_system_state_columns",
+                )
+                default_bounds = (
+                    [list(pair) for pair in specification.state_bounds]
+                    if specification.state_bounds else []
+                )
+                coverage_bounds_text = st.text_area(
+                    "Coverage domain — one [minimum, maximum] pair per selected coordinate",
+                    value=json.dumps(default_bounds),
+                    key="general_system_coverage_bounds",
+                )
+                coverage_periodic_text = st.text_input(
+                    "Periodic selected-coordinate indices",
+                    value=json.dumps(list(specification.periodic_axes)),
+                    key="general_system_coverage_periodic",
+                )
+                coverage_bins = st.slider(
+                    "Grid resolution per dimension", min_value=4, max_value=64,
+                    value=24, step=4, key="general_system_coverage_bins",
+                )
+                if st.button("Analyze trajectory coverage", key="run_general_coverage"):
+                    if not selected_columns:
+                        st.error("Select at least one state-coordinate column.")
+                    else:
+                        coverage_bounds = json.loads(coverage_bounds_text)
+                        coverage_periodic = json.loads(coverage_periodic_text)
+                        points = trajectory_frame[selected_columns].apply(
+                            pd.to_numeric, errors="coerce"
+                        ).dropna().to_numpy(dtype=float)
+                        coverage_result = dense_exploration_diagnostic(
+                            points, coverage_bounds, bins=coverage_bins,
+                            periodic_axes=coverage_periodic,
+                        )
+                        st.metric(
+                            "Finite-resolution coverage",
+                            f"{coverage_result['coverage_fraction']:.2%}",
+                            help="Occupied grid cells divided by all cells in the declared reference domain.",
+                        )
+                        curve = pd.DataFrame(coverage_result["coverage_curve"]).set_index("samples")
+                        st.line_chart(curve[["coverage_fraction"]], height=260)
+                        render_structured_data(coverage_result, title="Trajectory coverage report")
+                        render_raw_json_expander(coverage_result, label="Coverage result (JSON)")
+            except (ValueError, KeyError, pd.errors.ParserError) as exc:
+                st.error(f"Trajectory analysis could not be completed: {exc}")
+    else:
+        st.info("Enter a system description and validate it to begin. The existing DKT simulation and research workspaces remain available in the other tabs.")
 
 # ------------------------------------------------------------------
 # 1. DIAGNOSE
