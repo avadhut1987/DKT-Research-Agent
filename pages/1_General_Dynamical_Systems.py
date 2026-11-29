@@ -199,6 +199,10 @@ if run:
         c3.metric("Finite-resolution coverage", f"{dense['coverage_fraction']:.3%}")
         st.write("**Coverage bounds:**", dense["bounds"])
         st.caption(dense["bounds_source"])
+        growth = pd.DataFrame(dense.get("coverage_growth", []))
+        if not growth.empty:
+            st.markdown("**Coverage growth with observation time**")
+            st.line_chart(growth.set_index("samples")[["coverage_fraction"]], height=220)
         st.info(dense["interpretation"])
 
     with tabs[2]:
