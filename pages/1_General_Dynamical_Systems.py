@@ -52,7 +52,7 @@ with st.expander("How to define a system", expanded=False):
     st.markdown("**Examples**")
     st.code(
         "Standard map (theta, p; parameter K=0.9)\n"
-        "theta + p + K*sin(theta)\n"
+        "(theta + p + K*sin(theta)) % (2*pi)\n"
         "p + K*sin(theta)\n\n"
         "Logistic map (x; parameter r=4)\n"
         "r*x*(1-x)",
@@ -198,7 +198,7 @@ with st.form("general_dynamics_definition"):
         )
         equations_text = st.text_area(
             "Evolution equations (one per variable, in the same order)",
-            value="theta + p + K*sin(theta)\np + K*sin(theta)",
+            value="(theta + p + K*sin(theta)) % (2*pi)\np + K*sin(theta)",
             height=130,
         )
     with right:
