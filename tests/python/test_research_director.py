@@ -49,7 +49,14 @@ def test_validate_numerical_proposal_requires_more_evidence_status():
             "status": "SUFFICIENT",
             "conclusion": "Sufficient.",
             "tool_name": "analyze_user_defined_dynamics",
-            "arguments": {"k_r": 1.0},
+            "arguments": {
+                "system_name": "Identity map",
+                "system_kind": "map",
+                "state_variables_json": '["x"]',
+                "equations_json": '["x"]',
+                "parameters_json": "{}",
+                "initial_state_json": "[0.1]",
+            },
             "execution_mode": "numerical",
         })
 
