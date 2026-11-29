@@ -11,6 +11,8 @@ on:
       - "dkt_agent/streamlit_rendering.py"
       - "dkt_agent/agent.py"
       - "tests/python/test_research_orchestrator.py"
+      - "tests/python/test_general_dynamics_planner.py"
+      - "tests/python/test_general_dynamics.py"
       - "tests/python/test_local_ergodicity.py"
       - "tests/python/test_research_execution.py"
       - "tests/python/test_streamlit_math_notation.py"
@@ -48,7 +50,10 @@ jobs:
       - name: Import Research Studio
         run: PYTHONPATH=. python -c "from dkt_agent.research_studio import render_research_studio; print('Research Studio import successful')"
       - name: Run research planner tests
-        run: PYTHONPATH=. python tests/python/test_research_orchestrator.py
+        run: |
+          PYTHONPATH=. python tests/python/test_research_orchestrator.py
+          PYTHONPATH=. python -m pytest -q tests/python/test_general_dynamics_planner.py
+          PYTHONPATH=. python -m pytest -q tests/python/test_general_dynamics.py
       - name: Run research execution and geometry tests
         run: PYTHONPATH=. python tests/python/test_research_execution.py
       - name: Run region-conditioned local ergodicity tests
