@@ -32,6 +32,15 @@ y' = x*(rho-z)-y
 z' = x*y-beta*z
 ```
 
+The Streamlit workspace provides editable model templates for the standard
+map, Arnold cat map, logistic map, tent map, circle map, harmonic oscillator,
+Lorenz flow, Rössler flow, and driven Duffing oscillator. Templates prefill
+equations, parameters, initial conditions, and contextual state-space notes;
+they remain editable and do not imply that the stated invariant-measure note
+is sufficient for every ergodic diagnostic. Users can select a custom model
+and define another discrete map or ODE using the same restricted expression
+language.
+
 The expression engine supports arithmetic, powers, parentheses, the constants
 `pi` and `e`, and a documented allow-list of elementary mathematical
 functions. It rejects attribute access, indexing, imports, arbitrary calls,
