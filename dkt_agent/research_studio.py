@@ -549,35 +549,80 @@ def _render_execution(campaign: dict) -> None:
             with st.spinner("Evolving the matched local clouds and measuring their geometry…"):
                 _run_stage(campaign, index, args, authorized=True)
             st.rerun()
-    elif tool_name == "mean_ergodicity_langchain_tool":
-        with st.form(f"mean_ergodicity_inputs_{campaign['campaign_id']}"):
+    elif tool_name == "analyze_user_defined_dynamics":
+        st.markdown("**General dynamical-system definition**")
+        st.caption(
+            "Enter one evolution equation per state variable. For maps, equations "
+            "define the next state; for flows, they define the ODE vector field. "
+            "The expression engine does not execute arbitrary Python source."
+        )
+        with st.form(f"general_dynamics_inputs_{campaign['campaign_id']}"):
+            system_name = st.text_input("System name", value="User-defined dynamical system")
+            system_kind = st.selectbox(
+                "Evolution type", ["map", "flow"],
+                format_func=lambda value: "Discrete-time map" if value == "map" else "Continuous-time ODE",
+            )
+            variables_json = st.text_input(
+                "State variables (JSON array)", value='["x", "y"]'
+            )
+            equations_json = st.text_area(
+                "Evolution equations (JSON array, same order as variables)",
+                value='["y", "a*x*(1-x*x-y*y)", "-x + a*y"]',
+                height=100,
+            )
+            parameters_json = st.text_input(
+                "Parameters (JSON object)", value='{"a": 0.2}'
+            )
+            initial_json = st.text_input(
+                "Initial state or ensemble (JSON array)",
+                value="[0.1, 0.2]",
+                help='For an ensemble use e.g. [[0.1, 0.2], [0.2, 0.3]].',
+            )
             c1, c2, c3 = st.columns(3)
             with c1:
-                kr = st.number_input(r"$k_r$", value=float(defaults["kr"]), format="%.8g")
-                kt = st.number_input(r"$k_{\theta}$", value=float(defaults["ktheta_a"]), format="%.8g")
+                steps = st.number_input("Steps / intervals", min_value=3, max_value=200000, value=10000, step=1000)
+                dt = st.number_input("ODE sample interval", min_value=0.000001, max_value=100.0, value=0.01, format="%.6g")
             with c2:
-                p = st.number_input(r"$p$", value=float(defaults["p"]), format="%.8g")
-                seed = st.number_input("Random seed", min_value=0, value=0, step=1)
+                max_lag = st.number_input("Maximum correlation lag", min_value=1, max_value=10000, value=200)
+                bins = st.number_input("Partition bins per coordinate", min_value=2, max_value=100, value=20)
             with c3:
-                n_kicks = st.select_slider("Maximum kicks $N$", [1024, 2048, 4096, 8192, 16384],
-                                           value=16384)
-                n_initial = st.slider("Initial conditions $M$", 500, 5000, 3000, 500)
-            observables = st.multiselect(
-                "Test observables independently",
-                ["x", "y", "z", "x2", "y2", "z2", "xy", "yz", "xz"],
-                default=["x", "y", "z", "x2", "y2", "z2", "xy", "yz", "xz"],
+                bounds_json = st.text_input(
+                    "State-space bounds (JSON list)",
+                    value="[]",
+                    help='Example: [[0, 1], [-2, 2]].',
+                )
+                source_url = st.text_input("Source paper / DOI / arXiv URL")
+            state_space_note = st.text_input("State space / domain", placeholder="e.g. torus, unit square, R^3")
+            topology_note = st.text_input("Topology", placeholder="e.g. torus, sphere, Euclidean")
+            invariant_measure_note = st.text_input(
+                "Invariant measure (if known)", placeholder="Do not assume one if unknown"
             )
             submitted = st.form_submit_button(
-                "Retry interrupted mean-ergodicity test" if next_stage.get("status") == "interrupted" else "Execute observable-resolved mean-ergodicity test",
-                type="primary", disabled=(not authorized or not retry_confirmed or not observables),
+                "Retry interrupted dynamics analysis" if next_stage.get("status") == "interrupted" else "Run general dynamics analysis",
+                type="primary",
+                disabled=(not authorized or not retry_confirmed),
                 use_container_width=True,
             )
         if submitted:
             _record_authorization_if_requested(campaign, authorized)
-            args = {"k_r": kr, "k_theta": kt, "observables": observables,
-                    "n_kicks": int(n_kicks), "n_initial_conditions": int(n_initial),
-                    "p": p, "seed": int(seed)}
-            with st.spinner("Estimating the observable-wise finite-data L2 diagnostics…"):
+            args = {
+                "system_name": system_name,
+                "system_kind": system_kind,
+                "state_variables_json": variables_json,
+                "equations_json": equations_json,
+                "parameters_json": parameters_json,
+                "initial_state_json": initial_json,
+                "steps": int(steps),
+                "dt": float(dt),
+                "max_lag": int(max_lag),
+                "bins": int(bins),
+                "bounds_json": bounds_json,
+                "state_space_note": state_space_note,
+                "topology_note": topology_note,
+                "invariant_measure_note": invariant_measure_note,
+                "source_url": source_url,
+            }
+            with st.spinner("Generating trajectories and evaluating finite-data diagnostics…"):
                 _run_stage(campaign, index, args, authorized=True)
             st.rerun()
     elif tool_name == "diagnose_direction_dependent_local_ergodicity":
