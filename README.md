@@ -11,6 +11,8 @@ The platform is intended as a research instrument. Numerical calculations are pe
 ## Contents
 
 - [Research scope](#research-scope)
+- [General dynamical-systems interface](#general-dynamical-systems-interface)
+- [Six scientific investigation categories](#six-scientific-investigation-categories)
 - [The Double Kicked Top model](#the-double-kicked-top-model)
 - [Scientific interpretation and guardrails](#scientific-interpretation-and-guardrails)
 - [Computational capabilities](#computational-capabilities)
@@ -55,7 +57,7 @@ $$
 \dot{\mathbf{x}}=\mathbf{f}(\mathbf{x};\boldsymbol{\mu}).
 $$
 
-The user supplies the state-variable names, one equation per state coordinate, parameter values as JSON, an initial state, and a numerical horizon. The interface supports elementary arithmetic and an allow-list of mathematical functions. It does not execute arbitrary pasted Python code.
+The user supplies state-variable names, one equation per state coordinate, parameter values as JSON, one or more initial states, and a numerical horizon. The interface supports elementary arithmetic and an allow-list of mathematical functions. It does not execute arbitrary pasted Python code.
 
 Example systems include the standard map, logistic map, Arnold cat map, and Lorenz flow, provided their equations and conventions are specified. The same interface can represent other systems without adding a DKT-specific implementation.
 
@@ -164,7 +166,9 @@ assumptions.
 
 For each analysis, record the invariant measure (if known), state-space
 topology, observables, partition, sampling protocol, time horizon, and
-uncertainties. Report unsupported claims as inconclusive, not applicable, or
+uncertainties. The agent's generic interface can compare Birkhoff averages
+across multiple supplied initial conditions; its empirical ensemble mean is
+not automatically an invariant-measure average. Report unsupported claims as inconclusive, not applicable, or
 not implemented.
 
 ## Computational capabilities
