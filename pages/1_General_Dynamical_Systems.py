@@ -44,7 +44,8 @@ with st.expander("How to define a system", expanded=False):
         $$
         \dot{\mathbf{x}}=\mathbf{f}(\mathbf{x};\boldsymbol{\mu}).
         $$
-        Expressions support arithmetic, powers, `pi`, `e`, and elementary
+        Expressions support arithmetic, powers, `pi`, `e`, the time variable `t`
+        (physical time for flows and the discrete step index for maps), and elementary
         functions such as `sin`, `cos`, `exp`, `log`, `sqrt`, and
         `abs`. Arbitrary Python code is not executed.
         """
