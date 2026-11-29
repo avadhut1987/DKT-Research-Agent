@@ -176,8 +176,11 @@ if uploaded_result:
         if not sphere_growth.empty:
             st.line_chart(sphere_growth.set_index("samples")[["coverage_fraction"]], height=200)
         st.caption(sphere["interpretation"])
-    with st.expander("Uploaded-trajectory diagnostics JSON"):
-        st.json(imported_report, expanded=False)
+    with st.expander("View uploaded-trajectory report (advanced JSON)"):
+        st.code(
+            json.dumps(imported_report, indent=2, ensure_ascii=False),
+            language="json",
+        )
     st.download_button(
         "Download uploaded-trajectory analysis JSON",
         data=json.dumps(imported_report, indent=2).encode("utf-8"),
@@ -225,12 +228,18 @@ with st.form("general_dynamics_definition"):
             key=f"equations_{preset_key}",
         )
     with right:
-        parameters_text = st.text_area(
-            "Parameters (JSON object)",
-            value=json.dumps(example["parameters"], indent=2),
-            height=90,
-            key=f"parameters_{preset_key}",
-        )
+        parameter_values: dict[str, float] = {}
+        if example["parameters"]:
+            st.markdown("**Model parameters**")
+            for parameter_name, parameter_value in example["parameters"].items():
+                parameter_values[parameter_name] = st.number_input(
+                    parameter_name,
+                    value=float(parameter_value),
+                    format="%.8g",
+                    key=f"parameter_{preset_key}_{parameter_name}",
+                )
+        else:
+            st.caption("This model has no adjustable scalar parameters.")
         initial_text = st.text_input(
             "Initial state (comma-separated)",
             value=example["initial_state"],
@@ -247,12 +256,20 @@ with st.form("general_dynamics_definition"):
                                   max_value=10000, value=200, step=10)
         bins = st.number_input("Partition bins per coordinate", min_value=2,
                                max_value=100, value=20)
-    bounds_text = st.text_input(
-        "Optional state-space bounds (JSON list of [min, max] pairs)",
-        value=example["bounds"],
-        placeholder='For example: [[0, 1]] or [[-3.14, 3.14], [-5, 5]]',
-        key=f"bounds_{preset_key}",
-    )
+    with st.expander("Advanced numerical settings", expanded=False):
+        st.caption("These optional settings use structured input. Leave them unchanged if you do not need them.")
+        bounds_text = st.text_input(
+            "State-space bounds (JSON list of [min, max] pairs)",
+            value=example["bounds"],
+            placeholder='For example: [[0, 1]] or [[-3.14, 3.14], [-5, 5]]',
+            key=f"bounds_{preset_key}",
+        )
+        reference_averages_text = st.text_input(
+            "Known invariant-measure averages (optional JSON object)",
+            value="{}",
+            placeholder='For example: {"x": 0, "y": 0}',
+            key=f"reference_averages_{preset_key}",
+        )
     state_space_note = st.text_input(
         "State space / domain", value=example["domain"],
         placeholder="e.g. cylinder, unit square, R^3",
@@ -269,11 +286,6 @@ with st.form("general_dynamics_definition"):
         placeholder="e.g. normalized Lebesgue area, SRB measure, unknown",
         key=f"invariant_measure_{preset_key}",
     )
-    reference_averages_text = st.text_input(
-        "Known invariant-measure averages (optional JSON object)",
-        value="{}",
-        placeholder='e.g. {"x": 0, "y": 0}',
-    )
     source_url = st.text_input("Source paper / DOI / arXiv URL (optional)")
     submitted = st.form_submit_button("Generate trajectory and analyze", type="primary")
 
@@ -281,10 +293,10 @@ if submitted:
     try:
         variables = tuple(item.strip() for item in variables_text.split(",") if item.strip())
         equations = tuple(line.strip() for line in equations_text.splitlines() if line.strip())
-        parameters = json.loads(parameters_text or "{}")
+        parameters = dict(parameter_values)
         reference_averages = json.loads(reference_averages_text or "{}")
         if not isinstance(parameters, dict):
-            raise ValueError("Parameters must be a JSON object.")
+            raise ValueError("Model parameters must be valid numeric values.")
         if not isinstance(reference_averages, dict):
             raise ValueError("Reference averages must be a JSON object.")
         initial = [float(item.strip()) for item in initial_text.split(",") if item.strip()]
@@ -490,8 +502,11 @@ if run:
                      hide_index=True, width="stretch")
         st.warning(b_data["interpretation"])
 
-    with st.expander("Complete machine-readable analysis JSON"):
-        st.json(report, expanded=False)
+    with st.expander("View complete analysis (advanced JSON)"):
+        st.code(
+            json.dumps(report, indent=2, ensure_ascii=False, default=str),
+            language="json",
+        )
     st.download_button(
         "Download trajectory CSV",
         data=pd.DataFrame(trajectory, columns=list(system.state_variables)).to_csv(index=False).encode("utf-8"),
