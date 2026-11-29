@@ -96,7 +96,9 @@ def _arnold_cat_map(initial: np.ndarray, parameters: Mapping[str, Any], nsteps: 
     del parameters
     if initial.size != 2:
         raise ValueError("The Arnold cat map requires initial_state=[x0, y0].")
-    x, y = np.mod(initial, 1.0)
+    if np.any(initial < 0.0) or np.any(initial >= 1.0):
+        raise ValueError("The Arnold cat map requires 0 <= x0,y0 < 1.")
+    x, y = float(initial[0]), float(initial[1])
     out = np.empty((nsteps + 1, 2), dtype=float)
     out[0] = initial
     for n in range(nsteps):
@@ -137,8 +139,10 @@ def _circle_map(initial: np.ndarray, parameters: Mapping[str, Any], nsteps: int)
         raise ValueError("The circle map requires initial_state=[x0].")
     omega = float(parameters.get("omega", 0.5))
     strength = float(parameters.get("K", 0.2))
+    if not 0.0 <= initial[0] < 1.0:
+        raise ValueError("The circle map requires 0 <= x0 < 1.")
     out = np.empty((nsteps + 1, 1), dtype=float)
-    out[0, 0] = initial[0] % 1.0
+    out[0, 0] = initial[0]
     for n in range(nsteps):
         x = out[n, 0]
         out[n + 1, 0] = (x + omega - strength * np.sin(2 * np.pi * x) / (2 * np.pi)) % 1.0
