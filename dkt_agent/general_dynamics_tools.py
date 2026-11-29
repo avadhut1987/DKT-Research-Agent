@@ -81,6 +81,12 @@ def analyze_user_defined_dynamics(
             raise ValueError("bins must be between 2 and 100.")
         if len(variables) > 8:
             raise ValueError("The declarative tool currently supports at most 8 state variables.")
+        unknown_reference_names = set(reference_averages) - set(variables)
+        if unknown_reference_names:
+            raise ValueError(
+                "Reference averages contain unknown state variables: "
+                + ", ".join(sorted(unknown_reference_names))
+            )
         bounds = [(float(pair[0]), float(pair[1])) for pair in raw_bounds] if raw_bounds else None
         system = DynamicalSystem(
             name=system_name,
