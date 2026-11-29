@@ -72,7 +72,7 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
             "The current generic engine reports finite-data indicators only. It does not certify dense-orbit existence, Birkhoff almost-everywhere convergence, mixing, the K-property, or Bernoulli isomorphism."))
         if not _has(t, r"equation", r"map", r"flow", r"ode", r"standard map", r"logistic map", r"lorenz", r"arnold cat", r"baker.?s map"):
             gates.append("The primary source must be inspected and the exact evolution equations confirmed before running numerical analysis.")
-    if _has(t, r"local", r"region", r"neighbou?rhood", r"phase.?space subset", r"restricted component", r"island") and _has(t, r"ergod", r"birkhoff", r"observable", r"direction"):
+    elif _has(t, r"local", r"region", r"neighbou?rhood", r"phase.?space subset", r"restricted component", r"island") and _has(t, r"ergod", r"birkhoff", r"observable", r"direction"):
         intent = "direction_dependent_local_ergodicity"
         scope = [
             "Define a geometric phase-space region explicitly and sample it uniformly with respect to spherical area.",
