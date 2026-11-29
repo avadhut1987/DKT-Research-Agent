@@ -274,6 +274,14 @@ for:
 - Logistic map.
 - Tent map.
 - Circle map.
+- Harmonic oscillator (continuous-time flow).
+- Lorenz flow.
+- Rössler flow.
+- Driven Duffing oscillator.
+
+Continuous flows are integrated with a fixed-step fourth-order Runge–Kutta
+scheme; users should test step-size sensitivity for the system and timescale
+of interest.
 
 The registry is extensible: additional adapters can be registered by trusted
 project code. User-pasted code and downloaded source are inspected as text only;
