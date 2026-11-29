@@ -45,14 +45,17 @@ def analyze_user_defined_dynamics(
     """Generate and analyze a user-defined discrete map or continuous ODE.
 
     Supply state_variables_json and equations_json as JSON arrays of equal
-    length, parameters_json as a JSON object, and initial_state_json as a
-    JSON numeric array. Each equation defines the next state coordinate for
+    length, parameters_json as a JSON object, and initial_state_json as either
+    one numeric state vector or an array of state vectors. Optional reference
+    averages are supplied as a JSON object keyed by state-variable name.
+    Each equation defines the next state coordinate for
     a map, or one vector-field component for a flow. Expressions use only
     approved arithmetic and elementary functions; arbitrary Python code is
     never executed. Numerical work must be explicitly requested or authorized.
 
     Returns finite-data Birkhoff, dense-coverage, correlation, finite-partition,
-    K-indicator, and Bernoulli-indicator diagnostics, plus saved CSV/JSON paths.
+    K-indicator, and Bernoulli-indicator diagnostics, optional comparisons
+    with user-supplied invariant-measure averages, plus saved CSV/JSON paths.
     """
     try:
         variables = json.loads(state_variables_json)
