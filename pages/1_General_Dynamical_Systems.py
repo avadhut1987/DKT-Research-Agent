@@ -280,6 +280,10 @@ if submitted:
                         "measured_average": measured,
                         "absolute_difference": abs(measured - reference),
                     }
+            report["coordinate_labels"] = {
+                f"x{axis + 1}": variable
+                for axis, variable in enumerate(system.state_variables)
+            }
             report["birkhoff_reference_comparison"] = reference_comparison
         st.session_state["general_dynamics_last_run"] = {
             "system": system,
@@ -373,7 +377,7 @@ if run:
         rows = []
         for observable, values in report["birkhoff_observable_diagnostics"].items():
             rows.append({
-                "Observable": observable,
+                "Observable": report.get("coordinate_labels", {}).get(observable, observable),
                 "Time average": values["time_average"],
                 "Block-average mean": values["block_average_mean"],
                 "Block-average standard deviation": values["block_average_std"],
