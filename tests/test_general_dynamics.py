@@ -36,7 +36,7 @@ def test_logistic_map_and_dense_exploration_report():
     assert report["sample_count"] == 1001
     assert 0 <= report["dense_exploration"]["coverage_fraction"] <= 1
     assert report["scientific_status"] == "NUMERICAL_DIAGNOSTICS_ONLY"
-    assert "not a proof" in report["dense_exploration"]["interpretation"]
+    assert "does not prove" in report["dense_exploration"]["interpretation"]
 
 
 def test_lorenz_flow_uses_ode_integrator():
