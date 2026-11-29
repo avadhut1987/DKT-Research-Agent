@@ -25,7 +25,7 @@ A continuous-time system can be entered as
 
 ```text
 kind: flow
-state variables: x, y
+state variables: x, y, z
 parameters: sigma = 10, rho = 28, beta = 2.6666666667
 x' = sigma*(y-x)
 y' = x*(rho-z)-y
@@ -48,8 +48,9 @@ and other Python syntax.
 3. **Weak-mixing indicators:** finite-record autocorrelation and Cesàro
    diagnostics for tested coordinate observables.
 4. **Strong-mixing indicators:** finite-partition dependence diagnostics.
-   A true alpha-mixing coefficient requires a supremum over measurable event
-   sets; a finite partition does not calculate that supremum.
+   A true alpha-mixing coefficient involves past/future sigma-algebras and a
+   supremum over measurable events; the current one-time finite-partition
+   dependence proxy is not that full coefficient.
 5. **K-system indicators:** finite-partition entropy and block diagnostics.
    Positive entropy for one partition is not a proof of the K-property.
 6. **Bernoulli indicators:** finite symbolic block/dependence diagnostics.
