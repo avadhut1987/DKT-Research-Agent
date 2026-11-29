@@ -352,16 +352,17 @@ For the design principles and workflow rationale, see [Phase 3 product and inter
 
 ## Application interface
 
-Launch the Streamlit application with **streamlit run app.py**. The interface organizes the research environment around the following workspaces:
+Launch the Streamlit application with **streamlit run app.py**. The main page is branded Agent AI, and the automatically discovered multipage navigation includes the General Dynamical Systems workspace.
 
-- **Quick simulations:** classical and quantum simulation entry points.
+- **General Dynamical Systems:** enter discrete-map or ODE equations, state-space metadata, initial conditions, invariant-measure reference averages, and source links; upload CSV trajectories or source files; request safe static source inspection; and view the six finite-data diagnostic categories.
+- **Quick simulations:** classical and quantum DKT simulation entry points.
 - **Simulation results:** collected outputs from simulation runs.
 - **Diagnostics:** classical dynamical diagnostics, ergodic-hierarchy analyses, mixing diagnostics, and periodic-orbit investigations.
 - **Comparisons:** controlled trajectory, geometry, and classical–quantum comparisons.
 - **Data and evidence:** inspection and analysis of existing research data.
 - **Research Studio:** question framing, evidence discovery, workflow planning, guarded campaign execution, campaign records, and scientific review.
 - **Research Director:** iterative evidence-led investigation, automatic read-only inspection, scholarly literature retrieval, and approval-gated numerical proposals.
-- **Research assistant:** natural-language interaction with the LangGraph research agent, including DKT numerical tools and scholarly discovery.
+- **Research assistant:** natural-language interaction with the LangGraph research agent, including user-defined dynamical systems, DKT numerical tools, and scholarly discovery.
 
 Exact tab labels may evolve as the interface develops. The scientific tools and their recorded inputs, rather than the visual arrangement of tabs, define the calculation performed.
 
