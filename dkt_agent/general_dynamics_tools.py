@@ -15,6 +15,7 @@ from dkt_agent.dynamics import (
     DynamicalSystem,
     SystemDefinitionError,
     analyze_trajectory,
+    analyze_trajectory_ensemble,
     generate_trajectory,
 )
 
@@ -77,9 +78,24 @@ def analyze_user_defined_dynamics(
             parameters={str(key): float(value) for key, value in parameters.items()},
             source="User-provided declarative equations",
         )
-        trajectory = generate_trajectory(system, initial, int(steps), dt=float(dt))
-        report = analyze_trajectory(
-            trajectory, max_lag=int(max_lag), bins=int(bins), bounds=bounds
+        if initial and isinstance(initial[0], list):
+            initial_states = initial
+        else:
+            initial_states = [initial]
+        if not 1 <= len(initial_states) <= 32:
+            raise ValueError("Provide between 1 and 32 initial conditions.")
+        trajectories = np.stack([
+            generate_trajectory(system, state, int(steps), dt=float(dt))
+            for state in initial_states
+        ])
+        report = (
+            analyze_trajectory_ensemble(
+                trajectories, max_lag=int(max_lag), bins=int(bins), bounds=bounds
+            )
+            if len(initial_states) > 1 else
+            analyze_trajectory(
+                trajectories[0], max_lag=int(max_lag), bins=int(bins), bounds=bounds
+            )
         )
     except (ValueError, TypeError, KeyError, IndexError, json.JSONDecodeError,
             SystemDefinitionError, RuntimeError, FloatingPointError) as exc:
@@ -96,9 +112,15 @@ def analyze_user_defined_dynamics(
     run_dir.mkdir(parents=True, exist_ok=False)
     csv_path = run_dir / "trajectory.csv"
     json_path = run_dir / "analysis.json"
+    columns = ["initial_condition", "sample", *system.state_variables]
+    indexed = np.column_stack([
+        np.repeat(np.arange(len(trajectories)), trajectories.shape[1]),
+        np.tile(np.arange(trajectories.shape[1]), len(trajectories)),
+        trajectories.reshape(-1, system.dimension),
+    ])
     np.savetxt(
-        csv_path, trajectory, delimiter=",",
-        header=",".join(system.state_variables), comments="",
+        csv_path, indexed, delimiter=",", header=",".join(columns),
+        comments="", fmt=["%d", "%d", *["%.17g"] * system.dimension],
     )
     payload: dict[str, Any] = {
         "status": "success",
@@ -108,7 +130,8 @@ def analyze_user_defined_dynamics(
             "state_variables": list(system.state_variables),
             "equations": list(system.equations),
             "parameters": dict(system.parameters),
-            "initial_state": [float(value) for value in initial],
+            "initial_states": [[float(value) for value in state] for state in initial_states],
+            "initial_condition_count": len(initial_states),
             "steps": int(steps),
             "dt": float(dt) if system.kind == "flow" else None,
         },
