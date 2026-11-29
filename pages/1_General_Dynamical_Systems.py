@@ -83,6 +83,37 @@ if uploaded is not None:
                 imported = uploaded_frame[selected_columns].dropna().to_numpy(dtype=float)
                 try:
                     imported_report = analyze_trajectory(imported)
+                    if {"X", "Y", "Z"}.issubset(selected_columns):
+                        xyz_frame = uploaded_frame[["X", "Y", "Z"]].dropna()
+                        xyz = xyz_frame.to_numpy(dtype=float)
+                        norms = np.linalg.norm(xyz, axis=1)
+                        if len(norms) and np.max(np.abs(norms - 1.0)) < 1e-3:
+                            z = np.clip(xyz[:, 2], -1.0, 1.0)
+                            phi = np.arctan2(xyz[:, 1], xyz[:, 0])
+                            n_z, n_phi = 30, 60
+                            z_bin = np.minimum(((z + 1.0) * 0.5 * n_z).astype(int), n_z - 1)
+                            phi_bin = np.minimum((((phi + np.pi) / (2 * np.pi)) * n_phi).astype(int), n_phi - 1)
+                            occupied = len(np.unique(np.column_stack([z_bin, phi_bin]), axis=0))
+                            sphere_total = n_z * n_phi
+                            growth = []
+                            for count in sorted(set(max(1, int(value)) for value in np.geomspace(1, len(z), num=min(12, len(z))))):
+                                cells = np.unique(np.column_stack([z_bin[:count], phi_bin[:count]]), axis=0)
+                                growth.append({
+                                    "samples": count,
+                                    "occupied_cells": int(len(cells)),
+                                    "coverage_fraction": float(len(cells) / sphere_total),
+                                })
+                            imported_report["spherical_dense_exploration"] = {
+                                "partition": "equal-area coordinates (z, phi) on the unit sphere",
+                                "n_z": n_z,
+                                "n_phi": n_phi,
+                                "occupied_cells": int(occupied),
+                                "total_cells": int(sphere_total),
+                                "coverage_fraction": float(occupied / sphere_total),
+                                "coverage_growth": growth,
+                                "maximum_norm_error": float(np.max(np.abs(norms - 1.0))),
+                                "interpretation": "Finite-resolution spherical coverage; not proof of mathematical density.",
+                            }
                     st.session_state["uploaded_dynamics_report"] = {
                         "filename": uploaded.name,
                         "columns": selected_columns,
@@ -132,6 +163,17 @@ if uploaded_result:
     metric_columns[0].metric("Samples", imported_report["sample_count"])
     metric_columns[1].metric("Occupied cells", dense["occupied_partition_cells"])
     metric_columns[2].metric("Finite-resolution coverage", f"{dense['coverage_fraction']:.3%}")
+    sphere = imported_report.get("spherical_dense_exploration")
+    if sphere:
+        st.markdown("**Unit-sphere dense-exploration diagnostic**")
+        sphere_columns = st.columns(3)
+        sphere_columns[0].metric("Occupied equal-area cells", sphere["occupied_cells"])
+        sphere_columns[1].metric("Total equal-area cells", sphere["total_cells"])
+        sphere_columns[2].metric("Spherical coverage", f"{sphere['coverage_fraction']:.3%}")
+        sphere_growth = pd.DataFrame(sphere["coverage_growth"])
+        if not sphere_growth.empty:
+            st.line_chart(sphere_growth.set_index("samples")[["coverage_fraction"]], height=200)
+        st.caption(sphere["interpretation"])
     with st.expander("Uploaded-trajectory diagnostics JSON"):
         st.json(imported_report, expanded=False)
     st.download_button(
