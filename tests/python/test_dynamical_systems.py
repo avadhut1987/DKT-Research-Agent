@@ -92,3 +92,38 @@ def test_symbolization_respects_periodic_axes():
     )
     assert symbols.shape == (4,)
     assert symbols.dtype.kind in "iu"
+
+
+def test_generic_birkhoff_ensemble_diagnostic_uses_supplied_invariant_means():
+    from dkt_agent.dynamical_systems import birkhoff_ensemble_diagnostic
+
+    rng = np.random.default_rng(7)
+    trajectories = [rng.normal(size=(256, 2)) for _ in range(4)]
+    result = birkhoff_ensemble_diagnostic(
+        trajectories, [0.0, 0.0], observable_names=["q", "p"], n_checkpoints=5
+    )
+    assert result["n_trajectories"] == 4
+    assert {row["observable"] for row in result["rows"]} == {"q", "p"}
+    assert all("ensemble_standard_error" in row for row in result["rows"])
+    assert "not a proof" in result["interpretation"]
+
+
+def test_generic_weak_and_strong_mixing_screens_accept_non_spherical_states():
+    from dkt_agent.dynamical_systems import (
+        weak_mixing_ensemble_diagnostic,
+        strong_mixing_partition_ensemble_diagnostic,
+    )
+
+    rng = np.random.default_rng(11)
+    trajectories = [rng.uniform(-1, 1, size=(128, 2)) for _ in range(3)]
+    weak = weak_mixing_ensemble_diagnostic(
+        trajectories, [0.0, 0.0], observable_names=["q", "p"], max_lag=12
+    )
+    strong = strong_mixing_partition_ensemble_diagnostic(
+        trajectories, [[-1, 1], [-1, 1]], bins_per_dimension=2, max_lag=8
+    )
+    assert weak["diagnostic"] == "finite_record_weak_mixing_cesaro_screen"
+    assert len(weak["observables"]["q"]["normalized_autocorrelation"]) == 13
+    assert strong["partition_cells"] == 4
+    assert len(strong["lagged_alpha_coefficients"]) == 8
+    assert "cannot establish strong mixing" in strong["interpretation"]
