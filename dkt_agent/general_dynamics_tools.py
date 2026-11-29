@@ -39,6 +39,7 @@ def analyze_user_defined_dynamics(
     state_space_note: str = "",
     topology_note: str = "",
     invariant_measure_note: str = "",
+    reference_averages_json: str = "{}",
     source_url: str = "",
 ) -> str:
     """Generate and analyze a user-defined discrete map or continuous ODE.
@@ -59,14 +60,18 @@ def analyze_user_defined_dynamics(
         parameters = json.loads(parameters_json)
         initial = json.loads(initial_state_json)
         raw_bounds = json.loads(bounds_json or "[]")
+        reference_averages = json.loads(reference_averages_json or "{}")
         if not isinstance(variables, list) or not isinstance(equations, list):
             raise ValueError("State variables and equations must be JSON arrays.")
         if not isinstance(parameters, dict) or not isinstance(initial, list):
             raise ValueError("Parameters must be a JSON object and initial state a JSON array.")
         if not isinstance(raw_bounds, list):
             raise ValueError("Bounds must be a JSON list of [minimum, maximum] pairs.")
-        if isinstance(steps, bool) or not 1 <= steps <= 200000:
-            raise ValueError("steps must be between 1 and 200000.")
+        if not isinstance(reference_averages, dict):
+            raise ValueError("Reference averages must be a JSON object keyed by state variable.")
+        reference_averages = {str(key): float(value) for key, value in reference_averages.items()}
+        if isinstance(steps, bool) or not 3 <= steps <= 200000:
+            raise ValueError("steps must be between 3 and 200000.")
         if isinstance(max_lag, bool) or not 1 <= max_lag <= min(10000, steps):
             raise ValueError("max_lag must be between 1 and min(10000, steps).")
         if isinstance(bins, bool) or not 2 <= bins <= 100:
@@ -113,6 +118,26 @@ def analyze_user_defined_dynamics(
             "message": str(exc),
         }, indent=2)
 
+    reference_comparison = {}
+    for index, variable in enumerate(system.state_variables):
+        if variable not in reference_averages:
+            continue
+        key = f"x{index + 1}"
+        if len(initial_states) > 1:
+            measured = report["birkhoff_ensemble_diagnostics"][key]["mean_of_trajectory_averages"]
+        else:
+            measured = report["birkhoff_observable_diagnostics"][key]["time_average"]
+        reference = reference_averages[variable]
+        reference_comparison[variable] = {
+            "reference_average": reference,
+            "measured_average": measured,
+            "absolute_difference": abs(measured - reference),
+            "interpretation": (
+                "Finite-trajectory comparison with a user-supplied reference average; "
+                "validity depends on the stated invariant measure and assumptions."
+            ),
+        }
+    report["birkhoff_reference_comparison"] = reference_comparison
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", system.name).strip("_")[:48] or "system"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -141,6 +166,7 @@ def analyze_user_defined_dynamics(
             "state_space_note": system.state_space_note,
             "topology_note": system.topology_note,
             "invariant_measure_note": system.invariant_measure_note,
+            "reference_averages": reference_averages,
             "source_url": system.source_url,
             "initial_states": [[float(value) for value in state] for state in initial_states],
             "initial_condition_count": len(initial_states),
