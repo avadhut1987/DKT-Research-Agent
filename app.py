@@ -67,7 +67,7 @@ def csv_with_metadata(
     return buffer.getvalue().encode("utf-8")
 
 st.set_page_config(
-    page_title="DKT Research Assistant",
+    page_title="Agent AI — Dynamical Systems Research",
     page_icon="⚛️",
     layout="wide",
 )
@@ -107,11 +107,11 @@ div[data-testid="stForm"], div[data-testid="stExpander"] {
 </style>
 """, unsafe_allow_html=True)
 
-st.title("⚛️ DKT Research Assistant")
+st.title("Agent AI")
 st.caption(
-    "Classical dynamics  ·  Quantum entanglement  ·  Ergodic hierarchy  ·  Research evidence"
+    "General dynamical systems  ·  Ergodic hierarchy  ·  Quantum dynamics  ·  Research evidence"
 )
-st.caption("Run classical and quantum simulations from the sidebar; their outputs are collected in the Simulation results tab.")
+st.caption("Explore user-defined maps and flows in the General Dynamical Systems workspace; DKT simulations remain available in the sidebar.")
 
 
 def content_to_text(content: Any) -> str:
