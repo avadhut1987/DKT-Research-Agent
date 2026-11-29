@@ -116,7 +116,7 @@ $$
 
 Dense trajectory exploration is a separate topological/geometrical question, not a rung in this hierarchy. A dense orbit does not by itself establish ergodicity, and ergodicity does not require every orbit to be dense.
 
-The von Neumann mean ergodic theorem and Birkhoff's pointwise ergodic theorem are distinct convergence theorems associated with ergodicity: one concerns Hilbert-space convergence of averages, the other almost-everywhere convergence. They are not separate levels of the ergodic hierarchy. The main interface therefore presents Birkhoff-average behaviour rather than a separate "mean-ergodicity" classification.
+The von Neumann mean ergodic theorem and Birkhoff's pointwise ergodic theorem are two convergence formulations associated with the same underlying measure-theoretic ergodicity property under the appropriate hypotheses. Their convergence modes differ (Hilbert-space convergence versus almost-everywhere convergence), but they are not separate dynamical properties or separate levels of the ergodic hierarchy. The main interface therefore presents Birkhoff-average behaviour rather than a separate "mean-ergodicity" classification.
 
 Finite-time Birkhoff averages, finite-grid coverage, finite-window correlations, partition entropy and symbolic independence are evidence screens only. None proves an asymptotic property. Results must identify the tested observables, invariant measure, partition, metric, sampling protocol and observation window. A result for selected observables does not automatically establish a property for every observable.
 
