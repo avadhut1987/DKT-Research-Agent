@@ -380,6 +380,22 @@ def symbolic_hierarchy_diagnostic(
             "symbol_mutual_information_bits": mi,
             "paired_samples": int(len(sequence) - lag),
         })
+    adjacent_block_rows = []
+    for block_length in range(1, min(3, max_block_length // 2) + 1):
+        windows = np.lib.stride_tricks.sliding_window_view(
+            sequence, 2 * block_length
+        )
+        first_blocks = windows[:, :block_length]
+        second_blocks = windows[:, block_length:]
+        _, first_codes = np.unique(first_blocks, axis=0, return_inverse=True)
+        _, second_codes = np.unique(second_blocks, axis=0, return_inverse=True)
+        adjacent_block_rows.append({
+            "block_length": block_length,
+            "adjacent_block_mutual_information_bits": _mutual_information(
+                first_codes, second_codes
+            ),
+            "paired_blocks": int(len(windows)),
+        })
     return {
         "diagnostic": "finite_symbolic_entropy_and_independence_screen",
         "samples": int(len(sequence)),
@@ -387,13 +403,14 @@ def symbolic_hierarchy_diagnostic(
         "single_symbol_entropy_bits": h1,
         "block_entropies": block_rows,
         "lagged_mutual_information": lag_rows,
+        "adjacent_block_independence": adjacent_block_rows,
         "k_system_screen": {
             "status": "positive_entropy_estimate" if h1 > 0 else "zero_or_unresolved_entropy",
             "interpretation": "A positive finite-partition entropy estimate is not sufficient to establish the K property; complete positive entropy and an appropriate generating structure are mathematical requirements.",
         },
         "bernoulli_screen": {
             "status": "finite_independence_diagnostics_computed",
-            "interpretation": "Small observed lagged mutual information and near-linear block entropy growth are finite-sample indicators only. Bernoulli behaviour requires a generating symbolic representation and independence of all relevant finite blocks; this computation cannot prove it.",
+            "interpretation": "Small observed lagged symbol and adjacent-block mutual information, together with near-linear block entropy growth, are finite-sample indicators only. Bernoulli behaviour requires a generating symbolic representation and independence of all relevant finite blocks; this computation cannot prove it.",
         },
         "limitations": [
             "Results depend on the chosen partition and finite sample length.",
