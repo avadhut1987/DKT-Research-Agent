@@ -17,7 +17,7 @@ For example, the standard map can be entered as
 kind: map
 state variables: theta, p
 parameters: K = 0.9
-theta' = theta + p + K*sin(theta)
+theta' = (theta + p + K*sin(theta)) % (2*pi)
 p' = p + K*sin(theta)
 ```
 
