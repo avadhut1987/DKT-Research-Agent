@@ -36,6 +36,10 @@ def analyze_user_defined_dynamics(
     max_lag: int = 200,
     bins: int = 20,
     bounds_json: str = "[]",
+    state_space_note: str = "",
+    topology_note: str = "",
+    invariant_measure_note: str = "",
+    source_url: str = "",
 ) -> str:
     """Generate and analyze a user-defined discrete map or continuous ODE.
 
@@ -77,6 +81,10 @@ def analyze_user_defined_dynamics(
             equations=tuple(str(item) for item in equations),
             parameters={str(key): float(value) for key, value in parameters.items()},
             source="User-provided declarative equations",
+            state_space_note=state_space_note,
+            topology_note=topology_note,
+            invariant_measure_note=invariant_measure_note,
+            source_url=source_url,
         )
         if initial and isinstance(initial[0], list):
             initial_states = initial
@@ -130,6 +138,10 @@ def analyze_user_defined_dynamics(
             "state_variables": list(system.state_variables),
             "equations": list(system.equations),
             "parameters": dict(system.parameters),
+            "state_space_note": system.state_space_note,
+            "topology_note": system.topology_note,
+            "invariant_measure_note": system.invariant_measure_note,
+            "source_url": system.source_url,
             "initial_states": [[float(value) for value in state] for state in initial_states],
             "initial_condition_count": len(initial_states),
             "steps": int(steps),
