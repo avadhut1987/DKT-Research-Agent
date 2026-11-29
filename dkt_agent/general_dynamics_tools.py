@@ -146,6 +146,10 @@ def analyze_user_defined_dynamics(
                 "validity depends on the stated invariant measure and assumptions."
             ),
         }
+    report["coordinate_labels"] = {
+        f"x{index + 1}": variable
+        for index, variable in enumerate(system.state_variables)
+    }
     report["birkhoff_reference_comparison"] = reference_comparison
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", system.name).strip("_")[:48] or "system"
