@@ -30,8 +30,11 @@ class DynamicalSystem:
     equations: tuple[str, ...]
     parameters: Mapping[str, float] = field(default_factory=dict)
     description: str = ""
+    state_space_note: str = ""
+    topology_note: str = ""
     invariant_measure_note: str = ""
     source: str = "user-defined equations"
+    source_url: str = ""
 
     def __post_init__(self):
         if not self.name.strip():
