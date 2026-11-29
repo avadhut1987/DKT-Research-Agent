@@ -77,6 +77,7 @@ def test_symbolic_diagnostics_report_finite_entropy_and_dependence_screens():
     assert result["alphabet_size_observed"] == 4
     assert len(result["block_entropies"]) == 4
     assert len(result["lagged_mutual_information"]) == 8
+    assert len(result["adjacent_block_independence"]) == 2
     assert result["k_system_screen"]["status"] == "positive_entropy_estimate"
     assert result["bernoulli_screen"]["status"] == "finite_independence_diagnostics_computed"
     assert "cannot prove" in result["bernoulli_screen"]["interpretation"]
