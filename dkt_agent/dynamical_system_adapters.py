@@ -32,6 +32,10 @@ def list_system_adapters() -> dict[str, str]:
         "logistic_map": "One-dimensional logistic map",
         "tent_map": "One-dimensional tent map",
         "circle_map": "One-dimensional circle map",
+        "harmonic_oscillator": "Continuous-time harmonic oscillator (RK4)",
+        "lorenz_flow": "Lorenz continuous-time flow (RK4)",
+        "rossler_flow": "Rössler continuous-time flow (RK4)",
+        "duffing_oscillator": "Driven Duffing oscillator (RK4)",
     }
 
 
@@ -154,3 +158,82 @@ register_system_adapter("arnold_cat_map", _arnold_cat_map)
 register_system_adapter("logistic_map", _logistic_map)
 register_system_adapter("tent_map", _tent_map)
 register_system_adapter("circle_map", _circle_map)
+
+
+def _rk4_integrate(
+    initial: np.ndarray,
+    parameters: Mapping[str, Any],
+    nsteps: int,
+    vector_field: Callable[[float, np.ndarray, Mapping[str, Any]], np.ndarray],
+) -> np.ndarray:
+    dt = float(parameters.get("dt", 0.01))
+    if not np.isfinite(dt) or dt <= 0:
+        raise ValueError("ODE adapter parameter dt must be finite and positive.")
+    out = np.empty((nsteps + 1, initial.size), dtype=float)
+    out[0] = initial
+    for index in range(nsteps):
+        t = index * dt
+        y = out[index]
+        k1 = vector_field(t, y, parameters)
+        k2 = vector_field(t + dt / 2, y + dt * k1 / 2, parameters)
+        k3 = vector_field(t + dt / 2, y + dt * k2 / 2, parameters)
+        k4 = vector_field(t + dt, y + dt * k3, parameters)
+        out[index + 1] = y + dt * (k1 + 2*k2 + 2*k3 + k4) / 6
+    return out
+
+
+def _harmonic_field(t: float, y: np.ndarray, p: Mapping[str, Any]) -> np.ndarray:
+    del t
+    if y.size != 2:
+        raise ValueError("The harmonic oscillator requires initial_state=[x0, v0].")
+    omega = float(p.get("omega", 1.0))
+    return np.array([y[1], -(omega ** 2) * y[0]])
+
+
+def _lorenz_field(t: float, y: np.ndarray, p: Mapping[str, Any]) -> np.ndarray:
+    del t
+    if y.size != 3:
+        raise ValueError("The Lorenz flow requires initial_state=[x0, y0, z0].")
+    sigma, rho, beta = float(p.get("sigma", 10.0)), float(p.get("rho", 28.0)), float(p.get("beta", 8/3))
+    x, yy, z = y
+    return np.array([sigma * (yy - x), x * (rho - z) - yy, x * yy - beta * z])
+
+
+def _rossler_field(t: float, y: np.ndarray, p: Mapping[str, Any]) -> np.ndarray:
+    del t
+    if y.size != 3:
+        raise ValueError("The Rössler flow requires initial_state=[x0, y0, z0].")
+    a, b, c = float(p.get("a", 0.2)), float(p.get("b", 0.2)), float(p.get("c", 5.7))
+    x, yy, z = y
+    return np.array([-yy - z, x + a * yy, b + z * (x - c)])
+
+
+def _duffing_field(t: float, y: np.ndarray, p: Mapping[str, Any]) -> np.ndarray:
+    if y.size != 2:
+        raise ValueError("The Duffing oscillator requires initial_state=[x0, v0].")
+    delta = float(p.get("delta", 0.2))
+    alpha = float(p.get("alpha", -1.0))
+    beta = float(p.get("beta", 1.0))
+    gamma = float(p.get("gamma", 0.3))
+    omega = float(p.get("omega", 1.2))
+    x, velocity = y
+    acceleration = -delta * velocity - alpha * x - beta * x**3 + gamma * np.cos(omega * t)
+    return np.array([velocity, acceleration])
+
+
+register_system_adapter(
+    "harmonic_oscillator",
+    lambda initial, parameters, steps: _rk4_integrate(initial, parameters, steps, _harmonic_field),
+)
+register_system_adapter(
+    "lorenz_flow",
+    lambda initial, parameters, steps: _rk4_integrate(initial, parameters, steps, _lorenz_field),
+)
+register_system_adapter(
+    "rossler_flow",
+    lambda initial, parameters, steps: _rk4_integrate(initial, parameters, steps, _rossler_field),
+)
+register_system_adapter(
+    "duffing_oscillator",
+    lambda initial, parameters, steps: _rk4_integrate(initial, parameters, steps, _duffing_field),
+)
