@@ -98,7 +98,7 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
         steps.append(_step("2 · Observable-resolved Birkhoff-variance study", "run_ergodicity_variance_study",
             "Compare finite-time Birkhoff-average variance across distinct initial conditions for the selected observables.",
             ["k_r, k_theta, p", "ensemble size", "kick count and transient", "random seed"],
-            "Finite-ensemble variance trends are not proofs of pointwise ergodicity; a separate region-conditioned sampling protocol is required for local phase-space claims."))
+            "Finite-ensemble variance trends are not a proof of almost-everywhere Birkhoff convergence; a separate region-conditioned sampling protocol is required for local phase-space claims."))
         if _has(t, r"weak.?mix", r"strong.?mix", r"mixing"):
             steps.append(_step("4 · Weak/strong-mixing indicators", "diagnose_mixing_hierarchy",
                 "Assess weak-mixing correlation indicators and finite-partition strong-mixing indicators separately from Birkhoff-average behaviour.",
