@@ -87,6 +87,25 @@ def analyze_trajectory(
         occupied = len(np.unique(indices, axis=0))
     total_cells = bins ** dimension
     coverage = occupied / total_cells
+    coverage_growth = []
+    checkpoint_indices = sorted(set(
+        max(1, int(index)) for index in
+        np.geomspace(1, len(data), num=min(12, len(data)))
+    ))
+    for sample_count in checkpoint_indices:
+        prefix = normalized[:sample_count]
+        prefix_inside = np.all((prefix >= 0) & (prefix <= 1), axis=1)
+        prefix_points = np.clip(prefix[prefix_inside], 0, 1)
+        if len(prefix_points):
+            prefix_cells = np.minimum((prefix_points * bins).astype(int), bins - 1)
+            prefix_occupied = len(np.unique(prefix_cells, axis=0))
+        else:
+            prefix_occupied = 0
+        coverage_growth.append({
+            "samples": int(sample_count),
+            "occupied_partition_cells": int(prefix_occupied),
+            "coverage_fraction": float(prefix_occupied / total_cells),
+        })
 
     # Empirical partition entropy and block-independence diagnostics are
     # meaningful only relative to the selected finite partition.
@@ -140,6 +159,7 @@ def analyze_trajectory(
             "occupied_partition_cells": int(occupied),
             "total_partition_cells": int(total_cells),
             "coverage_fraction": float(coverage),
+            "coverage_growth": coverage_growth,
             "samples_inside_bounds": int(np.sum(inside)),
             "samples_outside_bounds": int(len(data) - np.sum(inside)),
             "partition_bins_per_dimension": int(bins),
