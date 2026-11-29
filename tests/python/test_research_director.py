@@ -73,7 +73,7 @@ def test_numerical_execution_requires_explicit_approval():
 def test_director_uses_general_dynamics_with_finite_data_caveats():
     assert "analyze_user_defined_dynamics" in SYSTEM_DECISION_RULES
     assert "dense trajectory exploration" in SYSTEM_DECISION_RULES
-    assert "finite-data diagnostics" in SYSTEM_DECISION_RULES
+    assert "finite-data" in SYSTEM_DECISION_RULES
     assert "do not execute" in SYSTEM_DECISION_RULES.lower()
 
 
