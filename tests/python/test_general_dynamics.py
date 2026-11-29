@@ -134,3 +134,17 @@ def test_langchain_dynamics_tool_saves_json_csv_and_reference_comparison(tmp_pat
     from pathlib import Path
     assert Path(result["artifacts"]["trajectory_csv"]).exists()
     assert Path(result["artifacts"]["analysis_json"]).exists()
+
+
+
+def test_fixed_point_trajectory_has_nonzero_finite_partition_coverage():
+    system = DynamicalSystem(
+        name="Fixed point",
+        kind="map",
+        state_variables=("x",),
+        equations=("x",),
+    )
+    trajectory = generate_trajectory(system, [1.0], 20)
+    report = analyze_trajectory(trajectory, bins=10)
+    assert report["dense_exploration"]["occupied_partition_cells"] == 1
+    assert report["dense_exploration"]["coverage_fraction"] == 0.1
