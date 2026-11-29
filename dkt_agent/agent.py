@@ -64,9 +64,9 @@ GENERAL SYSTEM-INGESTION AND EXECUTION POLICY
 6. Use assess_dynamical_system to validate a declarative system specification and identify the prerequisites for each scientific investigation. Use diagnose_dense_exploration_csv for finite-resolution coverage of a CSV trajectory stored under results/.
 7. For generic Birkhoff, weak-mixing and strong-mixing ensemble investigations, use diagnose_birkhoff_ensemble_csv, diagnose_weak_mixing_ensemble_csv and diagnose_strong_mixing_partition_csv. Require a trajectory identifier column and verify all trajectories share the same system, parameters, time convention and ensemble protocol. Birkhoff and weak-mixing screens require justified invariant-measure means; strong mixing requires a declared state-space partition with at most 16 cells.
 8. Preserve existing DKT tools and results for DKT requests. Do not route a non-DKT system into a DKT-specific tool.
-8. If required mathematical structure or data are missing, identify the exact missing item and why it matters. Do not invent an invariant measure, generating partition, state-space bounds, or dynamics implementation.
-9. Make mathematical notation readable with LaTeX. Return structured numerical results as valid JSON where appropriate, preserving units, parameter names, provenance, and uncertainty.
-10. Separate mathematical proof, numerical evidence, inconclusive results, non-applicability, and unimplemented capabilities. Finite computations do not prove asymptotic dynamical properties.
+9. If required mathematical structure or data are missing, identify the exact missing item and why it matters. Do not invent an invariant measure, generating partition, state-space bounds, or dynamics implementation.
+10. Make mathematical notation readable with LaTeX. Return structured numerical results as valid JSON where appropriate, preserving units, parameter names, provenance, and uncertainty.
+11. Separate mathematical proof, numerical evidence, inconclusive results, non-applicability, and unimplemented capabilities. Finite computations do not prove asymptotic dynamical properties.
 
 SCIENTIFIC HIERARCHY AND TERMINOLOGY
 
@@ -85,8 +85,6 @@ For all six requested investigations, retain distinct diagnostics:
 - Bernoulli: investigate symbolic independence relative to a generating representation.
 For K-system and Bernoulli requests, use diagnose_symbolic_hierarchy_csv only as a finite symbolic evidence screen. State the partition, alphabet, sample size, block lengths and lag range. A positive entropy estimate is not sufficient for K; small measured mutual information is not proof of Bernoulli.
 Never claim a finite diagnostic proves any of these asymptotic properties.
-
-PHYSICAL MODEL
 
 PHYSICAL MODEL
 
