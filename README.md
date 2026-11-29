@@ -1,10 +1,10 @@
-# DKT Research Agent
+# Agent AI — General Dynamical Systems Research Agent
 
-**An evidence-led computational research environment for the classical and quantum dynamics of the Double Kicked Top.**
+**An evidence-led computational research environment for classical and quantum dynamical systems.**
 
-The **DKT Research Agent** integrates Python analysis tools, Julia-based numerical computation, a LangGraph research assistant, and a Streamlit interface. It supports controlled computational studies of nonlinear dynamics, phase-space geometry, the ergodic hierarchy, quantum entanglement, and classical–quantum correspondence.
+**Agent AI** integrates reusable Python analysis tools, trusted numerical backends (including the Julia DKT engine), a LangGraph research assistant, scholarly-source ingestion, and a professional Streamlit interface. It is designed to investigate discrete maps, continuous-time flows, hybrid systems, quantum maps, and user-defined models. The Double Kicked Top remains a fully supported specialist system, not a limitation on the research scope.
 
-The platform is intended as a research instrument. Numerical calculations are performed by explicit computational tools; research workflows preserve inputs and provenance; and scientific conclusions must remain within the scope of the data and methods actually used. The language model assists with planning, tool selection, evidence discovery, and interpretation. It is not a substitute for numerical validation or mathematical proof.
+The platform is intended as a research instrument. Numerical calculations are performed by explicit computational tools; research workflows preserve inputs and provenance; and scientific conclusions must remain within the scope of the data and methods actually used. The language model assists with model identification, research planning, tool selection, evidence discovery, and interpretation. User equations and downloaded or uploaded source code are not executed automatically. Agent AI is not a substitute for numerical validation or mathematical proof.
 
 ---
 
@@ -30,10 +30,10 @@ The platform is intended as a research instrument. Numerical calculations are pe
 
 ## Research scope
 
-The platform brings together six related but distinct areas:
+The platform provides a general dynamical-systems workbench alongside the established DKT research environment. Its six scientific investigation categories are:
 
 1. **Classical nonlinear dynamics:** trajectories, phase-space portraits, fixed points, periodic orbits, stability, Lyapunov exponents, and KS-entropy estimates.
-2. **Ergodic hierarchy:** finite-data investigations of mean ergodicity, Birkhoff-average behaviour, correlation decay, weak-mixing-related indicators, and finite-partition strong-mixing indicators.
+2. **Ergodic hierarchy:** Birkhoff-average diagnostics, dense trajectory exploration, weak- and strong-mixing indicators, finite-partition entropy screens, and symbolic independence diagnostics relevant to K-system and Bernoulli investigations.
 3. **Phase-space geometry:** controlled comparisons of trajectories and matched local clouds under different DKT maps.
 4. **Quantum dynamics:** evolving-state entanglement entropy and long-time-averaged entropy maps.
 5. **Classical–quantum correspondence:** comparisons between classical spin coordinates and normalized quantum spin expectation values.
@@ -96,25 +96,29 @@ The distinction between $k_r$ and $k_\theta$ is essential.
 
 A controlled geometry comparison holds $k_r$, $p$, the initial-condition protocol, and the number of kicks fixed while varying $k_\theta$. For example, comparing $k_\theta=0$ and $k_\theta=10^4$ at the same $k_r$ isolates effects associated with the asymmetry parameter.
 
-### Ergodic hierarchy: distinct questions, distinct diagnostics
+### Ergodic hierarchy and trajectory exploration
 
-| Concept | Mathematical question | Numerical support in this project |
+| Investigation | Mathematical question | Available numerical evidence |
 |---|---|---|
-| Mean ergodicity | Do time-averaged observables approach their phase-space averages in the relevant Hilbert-space sense? | Finite-data von Neumann / $L^2$ mean-ergodicity indicators |
-| Birkhoff or pointwise ergodicity | Do time averages along almost every trajectory approach the appropriate space average? | Finite-time trajectory averages and ensemble variance |
-| Weak mixing | Do correlations of suitable observables vanish in the required long-time averaged sense? | Finite-record autocorrelations and Cesàro averages of squared correlations |
-| Strong mixing | Do correlations between suitable measurable events become asymptotically independent under time separation? | Finite-partition alpha-coefficient estimates for sampled lags |
+| Birkhoff ergodicity | Do time averages approach the invariant-measure average almost everywhere under the stated hypotheses? | Observable-resolved finite-time Birkhoff averages and ensemble variance |
+| Dense trajectory exploration | How much of a declared state-space region is visited by a trajectory? | Resolution-dependent occupancy, unvisited cells and coverage versus time |
+| Weak mixing | Do Cesàro averages of squared correlations tend to zero for suitable observables? | Finite-record autocorrelations and Cesàro indicators |
+| Strong mixing | Do correlations of measurable events become asymptotically independent? | Finite-partition alpha-coefficient estimates over sampled lags |
+| K-system | Does the system have completely positive Kolmogorov–Sinai entropy? | Finite symbolic block-entropy and entropy-rate screens; generating-partition requirements remain |
+| Bernoulli | Is the system measure-theoretically isomorphic to a Bernoulli shift? | Finite symbolic block-entropy and lagged-independence diagnostics |
 
-These diagnostics are complementary, not interchangeable:
+The standard measure-theoretic implication chain is
 
-- Mean ergodicity is not the same as pointwise ergodicity.
-- A finite-time Birkhoff-average variance trend is not a proof of almost-everywhere convergence.
-- A finite-window correlation indicator is not a proof of weak mixing.
-- A strong-mixing alpha estimate on one finite partition and a finite set of lags is not the supremum over all measurable sets in the mathematical definition.
-- A result for selected observables does not automatically establish a property for every observable.
-- Observable-dependent behaviour under full-sphere sampling does not establish ergodicity restricted to a spatial subregion.
+$
+\text{Bernoulli}\Rightarrow K\Rightarrow
+\text{strong mixing}\Rightarrow\text{weak mixing}\Rightarrow\text{ergodicity}.
+$
 
-The software therefore reports finite-data diagnostics and their scope rather than assigning an unconditional mathematical label to the dynamics.
+Dense trajectory exploration is a separate topological/geometrical question, not a rung in this hierarchy. A dense orbit does not by itself establish ergodicity, and ergodicity does not require every orbit to be dense.
+
+The von Neumann mean ergodic theorem and Birkhoff's pointwise ergodic theorem are distinct convergence theorems associated with ergodicity: one concerns Hilbert-space convergence of averages, the other almost-everywhere convergence. They are not separate levels of the ergodic hierarchy. The main interface therefore presents Birkhoff-average behaviour rather than a separate "mean-ergodicity" classification.
+
+Finite-time Birkhoff averages, finite-grid coverage, finite-window correlations, partition entropy and symbolic independence are evidence screens only. None proves an asymptotic property. Results must identify the tested observables, invariant measure, partition, metric, sampling protocol and observation window. A result for selected observables does not automatically establish a property for every observable.
 
 ## Computational capabilities
 
@@ -132,30 +136,38 @@ The classical toolset supports:
 
 Fixed-point and periodic-orbit searches are numerical searches over finite initial seed sets. Failure to find an orbit in a finite search is not proof that no such orbit exists.
 
-### 2. Mean ergodicity and Birkhoff averages
+### 2. Birkhoff-average diagnostics
 
-The mean-ergodicity workflow evaluates a finite-data von Neumann / $L^2$ indicator for selected observables over sampled initial conditions. The available observable set includes
+The Birkhoff-variance workflow calculates finite-time trajectory averages and examines their variance across an ensemble of distinct initial conditions. The established DKT observable set includes
 
 $$
 X, Y, Z, X^2, Y^2, Z^2, XY, YZ, ZX.
 $$
 
-The complementary Birkhoff-variance workflow calculates finite-time trajectory averages and examines their variance across an ensemble of distinct initial conditions.
+Outputs can be examined separately for each observable rather than compressed into one global verdict. Results remain conditional on the chosen observables, sampling protocol, number of initial conditions, transient, and observation window. They are numerical indicators, not proofs of almost-everywhere convergence or ergodicity.
 
-These workflows allow observable-resolved comparisons. For example, outputs can be examined separately for $X$, $Y$, and $Z$, rather than compressed into one global verdict. Results remain conditional on the chosen observables, sampling protocol, number of initial conditions, transient, and observation window.
+### 3. Dense trajectory exploration
+
+The general dynamical-systems workbench accepts trajectory CSV files for arbitrary state dimensions. Users declare the state-coordinate columns, reference bounds, periodic coordinates and grid resolution. Agent AI reports occupied cells, unvisited cells, coverage fractions and coverage growth with observation time.
+
+This is a finite-resolution geometric diagnostic. It does not prove that an orbit is dense and must not be used as a substitute for Birkhoff ergodicity.
 
 ### 3. Correlation and mixing-hierarchy diagnostics
 
-The correlation tools calculate finite-record observable correlations and related time-averaged indicators. The combined mixing-hierarchy diagnostic includes:
+The correlation tools calculate finite-record observable correlations and related time-averaged indicators. The combined DKT mixing diagnostic includes:
 
 - **Weak-mixing-related indicator:** finite-window Cesàro averages of squared autocorrelations for the implemented Cartesian observables.
 - **Strong-mixing-related indicator:** finite-partition alpha-coefficient estimates over selected time lags, using sampled trajectory ensembles and time origins.
 
 The strong-mixing estimate depends on the chosen spherical partition, lag range, trajectory ensemble, and sampling procedure. It is not a computation of the supremum over all measurable sets.
 
-### 4. Direction-dependent and spatially local questions
+### 4. Symbolic K-system and Bernoulli evidence screens
 
-The research planner can formulate investigations in which numerical behaviour differs across observables or Cartesian directions. Such questions should be evaluated observable by observable using the implemented mean-ergodicity and Birkhoff-variance diagnostics. Mixing diagnostics can be added when requested and when suitable same-map trajectory data are available.
+For a supplied trajectory and an explicitly declared rectangular partition, the workbench can construct a symbolic sequence and report finite block entropies, conditional-entropy increments and lagged symbol mutual information. These are useful exploratory screens, not proofs: a positive finite-partition entropy estimate does not establish the K property, and low observed mutual information does not establish Bernoulli isomorphism. A generating representation and appropriate measure-theoretic arguments are still required.
+
+### 5. Direction-dependent and spatially local questions
+
+The research planner can formulate investigations in which numerical behaviour differs across observables or Cartesian directions. Such questions should be evaluated observable by observable using the implemented Birkhoff-variance diagnostics. Mixing diagnostics can be added when requested and when suitable same-map trajectory data are available.
 
 **Region-conditioned direction-dependent ergodicity is now available as a finite-data investigation.** The tool `diagnose_direction_dependent_local_ergodicity` samples a specified region with respect to spherical area and evaluates $X$, $Y$, $Z$, their squares, and cross-observables separately. Supported region geometries are the full sphere, a spherical cap, a polar-angle band, and a longitude sector.
 
@@ -295,7 +307,8 @@ Launch the Streamlit application with **streamlit run app.py**. The interface or
 
 - **Quick simulations:** classical and quantum simulation entry points.
 - **Simulation results:** collected outputs from simulation runs.
-- **Diagnostics:** classical dynamical diagnostics, ergodic-hierarchy analyses, mixing diagnostics, and periodic-orbit investigations.
+- **Diagnostics:** classical dynamical diagnostics, Birkhoff averages, mixing diagnostics, and periodic-orbit investigations.
+- **Dynamical systems:** general model specification, equation and parameter metadata, test-readiness assessment, trajectory coverage, and symbolic K/Bernoulli evidence screens.
 - **Comparisons:** controlled trajectory, geometry, and classical–quantum comparisons.
 - **Data and evidence:** inspection and analysis of existing research data.
 - **Research Studio:** question framing, evidence discovery, workflow planning, guarded campaign execution, campaign records, and scientific review.
@@ -451,7 +464,7 @@ A robust computational investigation should:
 9. Separate direct numerical observations from physical interpretation.
 10. State limitations and unresolved questions explicitly.
 
-For a fixed-$k_r$ asymmetry study, keep $k_r$, $p$, initial conditions, and kick count fixed while varying $k_\theta$. For an ergodic-hierarchy investigation, do not use one diagnostic as a proxy for another: report mean-ergodicity, Birkhoff-average, weak-mixing-related, and strong-mixing-related results separately.
+For a fixed-$k_r$ asymmetry study, keep $k_r$, $p$, initial conditions, and kick count fixed while varying $k_\theta$. For an ergodic-hierarchy investigation, do not use one diagnostic as a proxy for another: report Birkhoff-average, dense-exploration, weak-mixing, strong-mixing, symbolic entropy, and symbolic-independence results separately.
 
 ## Scientific limitations
 
