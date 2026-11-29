@@ -247,3 +247,146 @@ def inspect_dynamical_system_source(source_url: str, max_chars: int = 20000) -> 
         "Unsupported source URL. Supported inputs are arXiv records, DOI links, "
         "and individual GitHub blob/raw text-file links."
     )
+
+
+def _load_trajectory_ensemble_csv(
+    trajectory_csv_path: str,
+    trajectory_id_column: str,
+    state_columns_json: str,
+) -> tuple[list, list[str], int]:
+    candidate = Path(trajectory_csv_path).expanduser().resolve()
+    try:
+        candidate.relative_to(RESULTS_ROOT)
+    except ValueError as exc:
+        raise ValueError("Trajectory CSV must be stored inside the project's results/ directory.") from exc
+    if not candidate.is_file() or candidate.suffix.lower() != ".csv":
+        raise ValueError("A readable CSV file under results/ is required.")
+    try:
+        columns = json.loads(state_columns_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"state_columns_json is invalid JSON at line {exc.lineno}.") from exc
+    if not isinstance(columns, list) or not columns or not all(isinstance(c, str) for c in columns):
+        raise ValueError("state_columns_json must be a non-empty JSON array of column names.")
+    frame = pd.read_csv(candidate)
+    if trajectory_id_column not in frame.columns:
+        raise ValueError(f"CSV is missing trajectory identifier column: {trajectory_id_column}")
+    missing = [column for column in columns if column not in frame.columns]
+    if missing:
+        raise ValueError(f"CSV is missing state columns: {missing}")
+    trajectories = []
+    dropped = 0
+    for _, group in frame.groupby(trajectory_id_column, sort=False):
+        numeric = group[columns].apply(pd.to_numeric, errors="coerce")
+        dropped += int(numeric.isna().any(axis=1).sum())
+        points = numeric.dropna().to_numpy(dtype=float)
+        if len(points):
+            trajectories.append(points)
+    return trajectories, columns, dropped
+
+
+def _parse_reference_means_json(raw: str, columns: list[str]) -> list[float]:
+    try:
+        values = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"reference_means_json is invalid JSON at line {exc.lineno}.") from exc
+    if isinstance(values, dict):
+        missing = [column for column in columns if column not in values]
+        if missing:
+            raise ValueError(f"Reference means are missing state coordinates: {missing}")
+        values = [values[column] for column in columns]
+    if not isinstance(values, list) or len(values) != len(columns):
+        raise ValueError("reference_means_json must be an array or object with one value per state coordinate.")
+    return [float(value) for value in values]
+
+
+@tool
+def diagnose_birkhoff_ensemble_csv(
+    trajectory_csv_path: str,
+    trajectory_id_column: str,
+    state_columns_json: str,
+    invariant_means_json: str,
+    transient: int = 0,
+    n_checkpoints: int = 8,
+) -> str:
+    """Compare generic-system Birkhoff averages across distinct initial-condition
+    trajectories with supplied invariant-measure means. CSV must be stored under
+    results/ and contain a trajectory ID column plus numeric state columns.
+    """
+    from dkt_agent.dynamical_systems import birkhoff_ensemble_diagnostic
+
+    trajectories, columns, dropped = _load_trajectory_ensemble_csv(
+        trajectory_csv_path, trajectory_id_column, state_columns_json
+    )
+    means = _parse_reference_means_json(invariant_means_json, columns)
+    result = birkhoff_ensemble_diagnostic(
+        trajectories, means, observable_names=columns,
+        transient=transient, n_checkpoints=n_checkpoints,
+    )
+    result["dropped_non_numeric_rows"] = dropped
+    result["trajectory_id_column"] = trajectory_id_column
+    return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+@tool
+def diagnose_weak_mixing_ensemble_csv(
+    trajectory_csv_path: str,
+    trajectory_id_column: str,
+    state_columns_json: str,
+    invariant_means_json: str,
+    transient: int = 0,
+    max_lag: int = 500,
+) -> str:
+    """Compute generic finite-record Cesaro means of squared autocorrelations
+    for supplied coordinate observables and invariant-measure means. This is
+    not a proof of weak mixing.
+    """
+    from dkt_agent.dynamical_systems import weak_mixing_ensemble_diagnostic
+
+    trajectories, columns, dropped = _load_trajectory_ensemble_csv(
+        trajectory_csv_path, trajectory_id_column, state_columns_json
+    )
+    means = _parse_reference_means_json(invariant_means_json, columns)
+    result = weak_mixing_ensemble_diagnostic(
+        trajectories, means, observable_names=columns,
+        transient=transient, max_lag=max_lag,
+    )
+    result["dropped_non_numeric_rows"] = dropped
+    result["trajectory_id_column"] = trajectory_id_column
+    return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+@tool
+def diagnose_strong_mixing_partition_csv(
+    trajectory_csv_path: str,
+    trajectory_id_column: str,
+    state_columns_json: str,
+    state_bounds_json: str,
+    bins_per_dimension: int = 2,
+    periodic_axes_json: str = "[]",
+    transient: int = 0,
+    max_lag: int = 64,
+) -> str:
+    """Estimate generic finite-partition alpha coefficients from an ensemble
+    CSV. Requires state bounds and a finite partition of at most 16 cells.
+    Results are finite-lag indicators, not a proof of strong mixing.
+    """
+    from dkt_agent.dynamical_systems import strong_mixing_partition_ensemble_diagnostic
+
+    trajectories, columns, dropped = _load_trajectory_ensemble_csv(
+        trajectory_csv_path, trajectory_id_column, state_columns_json
+    )
+    try:
+        bounds = json.loads(state_bounds_json)
+        periodic = json.loads(periodic_axes_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Partition JSON is invalid at line {exc.lineno}.") from exc
+    if not isinstance(periodic, list):
+        raise ValueError("periodic_axes_json must be a JSON array.")
+    result = strong_mixing_partition_ensemble_diagnostic(
+        trajectories, bounds, bins_per_dimension=bins_per_dimension,
+        periodic_axes=periodic, transient=transient, max_lag=max_lag,
+    )
+    result["dropped_non_numeric_rows"] = dropped
+    result["trajectory_id_column"] = trajectory_id_column
+    result["state_columns"] = columns
+    return json.dumps(result, indent=2, ensure_ascii=False)
