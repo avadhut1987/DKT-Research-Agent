@@ -109,10 +109,10 @@ A controlled geometry comparison holds $k_r$, $p$, the initial-condition protoco
 
 The standard measure-theoretic implication chain is
 
-$
+$$
 \text{Bernoulli}\Rightarrow K\Rightarrow
 \text{strong mixing}\Rightarrow\text{weak mixing}\Rightarrow\text{ergodicity}.
-$
+$$
 
 Dense trajectory exploration is a separate topological/geometrical question, not a rung in this hierarchy. A dense orbit does not by itself establish ergodicity, and ergodicity does not require every orbit to be dense.
 
