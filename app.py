@@ -67,7 +67,7 @@ def csv_with_metadata(
     return buffer.getvalue().encode("utf-8")
 
 st.set_page_config(
-    page_title="DKT Research Assistant",
+    page_title="Agent AI — Dynamical Systems Research",
     page_icon="⚛️",
     layout="wide",
 )
@@ -107,11 +107,11 @@ div[data-testid="stForm"], div[data-testid="stExpander"] {
 </style>
 """, unsafe_allow_html=True)
 
-st.title("⚛️ DKT Research Assistant")
+st.title("Agent AI")
 st.caption(
-    "Classical dynamics  ·  Quantum entanglement  ·  Ergodic hierarchy  ·  Research evidence"
+    "General dynamical systems  ·  Ergodic hierarchy  ·  Quantum dynamics  ·  Research evidence"
 )
-st.caption("Run classical and quantum simulations from the sidebar; their outputs are collected in the Simulation results tab.")
+st.caption("Explore user-defined maps and flows in the General Dynamical Systems workspace; DKT simulations remain available in the sidebar.")
 
 
 def content_to_text(content: Any) -> str:
@@ -132,6 +132,32 @@ def content_to_text(content: Any) -> str:
                 parts.append(str(block))
         return "\n".join(part for part in parts if part)
     return str(content)
+
+def render_agent_answer(content: str, *, key: str) -> None:
+    """Render strict JSON responses as readable data with optional raw export."""
+    candidate = content.strip()
+    if candidate.startswith("```") and candidate.endswith("```"):
+        lines = candidate.splitlines()
+        candidate = "\n".join(lines[1:-1]).strip()
+    try:
+        payload = json.loads(candidate)
+    except (TypeError, json.JSONDecodeError):
+        st.markdown(content)
+        return
+    if not isinstance(payload, (dict, list)):
+        st.markdown(content)
+        return
+    render_structured_data(payload, title="Structured research response")
+    raw_json = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
+    with st.expander("Advanced · view machine-readable JSON", expanded=False):
+        st.code(raw_json, language="json")
+    st.download_button(
+        "Download response (JSON)",
+        data=raw_json.encode("utf-8"),
+        file_name="agent_ai_response.json",
+        mime="application/json",
+        key=f"{key}_json_download",
+    )
 
 def render_tool_result(tool: dict[str, Any]) -> None:
     """Render structured, user-friendly results from DKT research tools."""
@@ -2655,9 +2681,12 @@ with simulation_results_tab:
 
 
 with explain_tab:
-    for item in st.session_state.chat_history:
+    for history_index, item in enumerate(st.session_state.chat_history):
         with st.chat_message(item["role"]):
-            st.markdown(item["content"])
+            if item["role"] == "assistant":
+                render_agent_answer(item["content"], key=f"history_{history_index}")
+            else:
+                st.markdown(item["content"])
     
             if item.get("tools"):
                 with st.expander("Tool activity", expanded=False):
@@ -2747,7 +2776,7 @@ with explain_tab:
                     )
     
                 st.session_state.agent_messages = all_messages
-                st.markdown(final_answer)
+                render_agent_answer(final_answer, key=f"current_{len(st.session_state.chat_history)}")
     
                 if tool_calls:
                     with st.expander("Tool activity", expanded=False):

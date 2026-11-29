@@ -46,13 +46,15 @@ def _is_attempt_active(attempt_id: str | None) -> bool:
 # user/model text or dynamically import a module based on a plan field.
 TOOL_MODES = {
     "search_research_evidence": "read_only",
+    "search_theoretical_literature": "read_only",
+    "read_arxiv_paper_tool": "read_only",
     "read_research_csv_tool": "read_only",
     "summarize_research_csv": "read_only",
     "run_dkt_comparison_study": "new_numerical_data",
     "run_dkt_geometry_ensemble_comparison": "new_numerical_data",
-    "mean_ergodicity_langchain_tool": "new_numerical_data",
     "diagnose_direction_dependent_local_ergodicity": "new_numerical_data",
     "run_ergodicity_variance_study": "new_numerical_data",
+    "analyze_user_defined_dynamics": "new_numerical_data",
 }
 
 
@@ -334,16 +336,17 @@ def _resolve_tool(tool_name: str):
     if tool_name not in TOOL_MODES:
         raise ValueError(f"Tool is not enabled for Research Studio execution: {tool_name}")
     if tool_name in {"search_research_evidence", "read_research_csv_tool",
-                     "run_dkt_comparison_study"}:
+                     "run_dkt_comparison_study", "search_theoretical_literature",
+                     "read_arxiv_paper_tool"}:
         from dkt_agent import langchain_tools
         return getattr(langchain_tools, tool_name)
     if tool_name in {"summarize_research_csv", "run_ergodicity_variance_study",
                      "run_dkt_geometry_ensemble_comparison"}:
         from dkt_agent import research_tools
         return getattr(research_tools, tool_name)
-    if tool_name == "mean_ergodicity_langchain_tool":
-        from dkt_agent.mean_ergodicity_tools import mean_ergodicity_langchain_tool
-        return mean_ergodicity_langchain_tool
+    if tool_name == "analyze_user_defined_dynamics":
+        from dkt_agent.general_dynamics_tools import analyze_user_defined_dynamics
+        return analyze_user_defined_dynamics
     if tool_name == "diagnose_direction_dependent_local_ergodicity":
         from dkt_agent.local_ergodicity import diagnose_direction_dependent_local_ergodicity
         return diagnose_direction_dependent_local_ergodicity

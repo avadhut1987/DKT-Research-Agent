@@ -1,0 +1,103 @@
+import numpy as np
+import pytest
+
+from dkt_agent.dynamics import (
+    DynamicalSystem,
+    SystemDefinitionError,
+    analyze_trajectory,
+    analyze_trajectory_ensemble,
+    generate_trajectory,
+)
+
+
+def test_standard_map_declarative_trajectory_is_finite():
+    system = DynamicalSystem(
+        name="Standard map",
+        kind="map",
+        state_variables=("theta", "p"),
+        equations=("theta + p + K*sin(theta)", "p + K*sin(theta)"),
+        parameters={"K": 0.9},
+    )
+    trajectory = generate_trajectory(system, [0.1, 0.2], 100)
+    assert trajectory.shape == (101, 2)
+    assert np.all(np.isfinite(trajectory))
+
+
+def test_logistic_map_and_dense_exploration_report():
+    system = DynamicalSystem(
+        name="Logistic map",
+        kind="map",
+        state_variables=("x",),
+        equations=("r*x*(1-x)",),
+        parameters={"r": 4.0},
+    )
+    trajectory = generate_trajectory(system, [0.2], 1000)
+    report = analyze_trajectory(trajectory, bins=20, bounds=[(0, 1)])
+    assert report["sample_count"] == 1001
+    assert 0 <= report["dense_exploration"]["coverage_fraction"] <= 1
+    assert report["scientific_status"] == "NUMERICAL_DIAGNOSTICS_ONLY"
+    assert "does not prove" in report["dense_exploration"]["interpretation"]
+
+
+def test_lorenz_flow_uses_ode_integrator():
+    system = DynamicalSystem(
+        name="Lorenz system",
+        kind="flow",
+        state_variables=("x", "y", "z"),
+        equations=("sigma*(y-x)", "x*(rho-z)-y", "x*y-beta*z"),
+        parameters={"sigma": 10.0, "rho": 28.0, "beta": 8 / 3},
+    )
+    trajectory = generate_trajectory(system, [1.0, 1.0, 1.0], 100, dt=0.01)
+    assert trajectory.shape == (101, 3)
+    assert np.all(np.isfinite(trajectory))
+
+
+def test_arbitrary_python_syntax_is_rejected():
+    with pytest.raises(SystemDefinitionError):
+        DynamicalSystem(
+            name="Unsafe",
+            kind="map",
+            state_variables=("x",),
+            equations=("__import__('os').system('echo unsafe')",),
+        )
+
+
+def test_unknown_symbols_are_rejected():
+    with pytest.raises(SystemDefinitionError):
+        DynamicalSystem(
+            name="Unknown symbol",
+            kind="map",
+            state_variables=("x",),
+            equations=("x + missing",),
+        )
+
+
+def test_bad_initial_dimension_is_rejected():
+    system = DynamicalSystem(
+        name="Identity",
+        kind="map",
+        state_variables=("x", "y"),
+        equations=("x", "y"),
+    )
+    with pytest.raises(SystemDefinitionError):
+        generate_trajectory(system, [1.0], 10)
+
+
+
+def test_birkhoff_ensemble_keeps_initial_conditions_separate():
+    system = DynamicalSystem(
+        name="Contracting map",
+        kind="map",
+        state_variables=("x",),
+        equations=("0.5*x",),
+    )
+    paths = np.stack([
+        generate_trajectory(system, [1.0], 100),
+        generate_trajectory(system, [-1.0], 100),
+    ])
+    report = analyze_trajectory_ensemble(paths, bins=10, bounds=[(-1, 1)])
+    assert report["initial_condition_count"] == 2
+    assert report["birkhoff_ensemble_diagnostics"]["x1"][
+        "standard_deviation_across_initial_conditions"
+    ] > 0
+    assert report["scientific_status"] == "NUMERICAL_DIAGNOSTICS_ONLY"

@@ -48,8 +48,15 @@ def test_validate_numerical_proposal_requires_more_evidence_status():
         validate_decision({
             "status": "SUFFICIENT",
             "conclusion": "Sufficient.",
-            "tool_name": "mean_ergodicity_langchain_tool",
-            "arguments": {"k_r": 1.0},
+            "tool_name": "analyze_user_defined_dynamics",
+            "arguments": {
+                "system_name": "Identity map",
+                "system_kind": "map",
+                "state_variables_json": '["x"]',
+                "equations_json": '["x"]',
+                "parameters_json": "{}",
+                "initial_state_json": "[0.1]",
+            },
             "execution_mode": "numerical",
         })
 
@@ -66,14 +73,15 @@ def test_parse_tool_result_preserves_plain_text():
 
 def test_numerical_execution_requires_explicit_approval():
     with pytest.raises(PermissionError, match="explicit user approval"):
-        execute_approved_step("mean_ergodicity_langchain_tool", {"k_r": 1.0})
+        execute_approved_step("analyze_user_defined_dynamics", {})
 
 
 
-def test_director_prioritizes_controlled_mean_ergodicity_robustness_check():
-    assert "doubling" in SYSTEM_DECISION_RULES
-    assert "This isolates the effect of trajectory length" in SYSTEM_DECISION_RULES
-    assert "Do not substitute find_dkt_fixed_points" in SYSTEM_DECISION_RULES
+def test_director_uses_general_dynamics_with_finite_data_caveats():
+    assert "analyze_user_defined_dynamics" in SYSTEM_DECISION_RULES
+    assert "dense trajectory exploration" in SYSTEM_DECISION_RULES
+    assert "finite-data" in SYSTEM_DECISION_RULES
+    assert "do not execute" in SYSTEM_DECISION_RULES.lower()
 
 
 def test_director_must_reconsider_when_user_declines_proposal():
