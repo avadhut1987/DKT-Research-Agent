@@ -158,6 +158,11 @@ with st.form("general_dynamics_definition"):
         "Invariant measure (if known; do not guess)",
         placeholder="e.g. normalized Lebesgue area, SRB measure, unknown",
     )
+    reference_averages_text = st.text_input(
+        "Known invariant-measure averages (optional JSON object)",
+        value="{}",
+        placeholder='e.g. {"x": 0, "y": 0}',
+    )
     source_url = st.text_input("Source paper / DOI / arXiv URL (optional)")
     submitted = st.form_submit_button("Generate trajectory and analyze", type="primary")
 
@@ -194,6 +199,22 @@ if submitted:
             report = analyze_trajectory(
                 trajectory, max_lag=int(max_lag), bins=int(bins), bounds=bounds
             )
+            reference_comparison = {}
+            for axis, variable in enumerate(system.state_variables):
+                if variable in reference_averages:
+                    key = f"x{axis + 1}"
+                    measured = (
+                        report["birkhoff_ensemble_diagnostics"][key]["mean_of_trajectory_averages"]
+                        if len(initial_states) > 1 else
+                        report["birkhoff_observable_diagnostics"][key]["time_average"]
+                    )
+                    reference = float(reference_averages[variable])
+                    reference_comparison[variable] = {
+                        "reference_average": reference,
+                        "measured_average": measured,
+                        "absolute_difference": abs(measured - reference),
+                    }
+            report["birkhoff_reference_comparison"] = reference_comparison
         st.session_state["general_dynamics_last_run"] = {
             "system": system,
             "trajectory": trajectory,
@@ -224,6 +245,14 @@ if run:
     )
     if system.source_url:
         st.markdown(f"Source: {system.source_url}")
+    if report.get("birkhoff_reference_comparison"):
+        st.markdown("**Birkhoff averages versus supplied invariant-measure references**")
+        st.dataframe(pd.DataFrame([
+            {"Observable": key, **value}
+            for key, value in report["birkhoff_reference_comparison"].items()
+        ]), hide_index=True, width="stretch")
+    elif not system.invariant_measure_note:
+        st.info("No invariant measure or reference averages were supplied; temporal averages are reported descriptively.")
     st.code("\n".join(
         f"{name} {'=' if system.kind == 'map' else 'dot='} {equation}"
         for name, equation in zip(system.state_variables, system.equations)
