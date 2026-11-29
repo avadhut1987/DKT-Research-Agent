@@ -390,3 +390,46 @@ def diagnose_strong_mixing_partition_csv(
     result["trajectory_id_column"] = trajectory_id_column
     result["state_columns"] = columns
     return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+@tool
+def simulate_trusted_dynamical_system(
+    adapter_identifier: str,
+    initial_state_json: str,
+    parameters_json: str = "{}",
+    nsteps: int = 1000,
+) -> str:
+    """Run a registered, trusted general dynamical-system adapter and save its
+    trajectory CSV under results/user_uploads/. This never executes user code.
+    Available built-ins: standard_map, arnold_cat_map, logistic_map, tent_map,
+    circle_map. Parameters and initial state are JSON.
+    """
+    import hashlib
+    from dkt_agent.dynamical_system_adapters import simulate_registered_system
+
+    try:
+        initial_state = json.loads(initial_state_json)
+        parameters = json.loads(parameters_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON input at line {exc.lineno}, column {exc.colno}.") from exc
+    if not isinstance(initial_state, list) or not isinstance(parameters, dict):
+        raise ValueError("initial_state_json must be an array and parameters_json must be an object.")
+    result = simulate_registered_system(
+        adapter_identifier, initial_state, parameters, nsteps=nsteps
+    )
+    trajectory = result.pop("trajectory")
+    columns = [f"x{i}" for i in range(result["state_dimension"])]
+    frame = pd.DataFrame(trajectory, columns=columns)
+    frame.insert(0, "step", range(len(frame)))
+    output_dir = RESULTS_ROOT / "user_uploads"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(
+        (adapter_identifier + json.dumps(result["initial_state"]) +
+         json.dumps(result["parameters"], sort_keys=True) + str(nsteps)).encode("utf-8")
+    ).hexdigest()[:16]
+    output_path = output_dir / f"{adapter_identifier}_{digest}.csv"
+    frame.to_csv(output_path, index=False)
+    result["trajectory_csv"] = str(output_path.relative_to(PROJECT_ROOT))
+    result["trajectory_rows"] = len(frame)
+    result["state_columns"] = columns
+    return json.dumps(result, indent=2, ensure_ascii=False)
