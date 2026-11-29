@@ -66,7 +66,7 @@ def test_parse_tool_result_preserves_plain_text():
 
 def test_numerical_execution_requires_explicit_approval():
     with pytest.raises(PermissionError, match="explicit user approval"):
-        execute_approved_step("mean_ergodicity_langchain_tool", {"k_r": 1.0})
+        execute_approved_step("analyze_user_defined_dynamics", {})
 
 
 
