@@ -92,3 +92,61 @@ def diagnose_dense_exploration_csv(
     result["state_columns"] = columns
     result["dropped_non_numeric_rows"] = int(len(frame) - len(points))
     return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+@tool
+def diagnose_symbolic_hierarchy_csv(
+    trajectory_csv_path: str,
+    state_columns_json: str,
+    state_bounds_json: str,
+    bins_per_dimension: int = 2,
+    periodic_axes_json: str = "[]",
+    max_block_length: int = 6,
+    max_lag: int = 20,
+) -> str:
+    """Compute finite symbolic block-entropy and lagged-independence diagnostics
+    from a generic state-space trajectory CSV. The rectangular partition is
+    specified by state columns, bounds and periodic coordinate indices. Outputs
+    are K-system and Bernoulli evidence screens, never mathematical proofs.
+    """
+    from dkt_agent.dynamical_systems import symbolize_trajectory, symbolic_hierarchy_diagnostic
+
+    candidate = Path(trajectory_csv_path).expanduser().resolve()
+    try:
+        candidate.relative_to(RESULTS_ROOT)
+    except ValueError as exc:
+        raise ValueError("Trajectory CSV must be stored inside the project's results/ directory.") from exc
+    if not candidate.is_file() or candidate.suffix.lower() != ".csv":
+        raise ValueError("A readable CSV file under results/ is required.")
+    try:
+        columns = json.loads(state_columns_json)
+        bounds = json.loads(state_bounds_json)
+        periodic = json.loads(periodic_axes_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON input (line {exc.lineno}, column {exc.colno}).") from exc
+    if not isinstance(columns, list) or not columns or not all(isinstance(c, str) for c in columns):
+        raise ValueError("state_columns_json must be a JSON array of column names.")
+    if not isinstance(periodic, list):
+        raise ValueError("periodic_axes_json must be a JSON array of integer indices.")
+    frame = pd.read_csv(candidate)
+    missing = [column for column in columns if column not in frame.columns]
+    if missing:
+        raise ValueError(f"CSV is missing state columns: {missing}")
+    points = frame[columns].apply(pd.to_numeric, errors="coerce").dropna().to_numpy(dtype=float)
+    symbols = symbolize_trajectory(
+        points, bounds, bins_per_dimension=bins_per_dimension,
+        periodic_axes=periodic,
+    )
+    result = symbolic_hierarchy_diagnostic(
+        symbols, max_block_length=max_block_length, max_lag=max_lag
+    )
+    result["source_csv"] = str(candidate.relative_to(PROJECT_ROOT))
+    result["state_columns"] = columns
+    result["partition"] = {
+        "kind": "equal-width rectangular partition",
+        "bins_per_dimension": bins_per_dimension,
+        "state_bounds": bounds,
+        "periodic_axes": periodic,
+    }
+    result["dropped_non_numeric_rows"] = int(len(frame) - len(points))
+    return json.dumps(result, indent=2, ensure_ascii=False)
