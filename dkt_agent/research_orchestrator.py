@@ -21,6 +21,7 @@ CAPABILITIES = {
     "compare_dkt_periodic_orbits": ("Fixed-k_r periodic-orbit geometry comparison", "new_numerical_data"),
     "diagnose_direction_dependent_local_ergodicity": ("Region-conditioned, observable-resolved local ergodicity investigation", "new_numerical_data"),
     "analyze_user_defined_dynamics": ("Analyze a user-defined map or ODE with finite-data diagnostics", "new_numerical_data"),
+    "search_theoretical_literature": ("Discover primary research papers and bibliographic records", "read_only"),
     "run_ergodicity_variance_study": ("Birkhoff-average ensemble variance", "new_numerical_data"),
     "diagnose_mixing_hierarchy": ("Combined ergodic-hierarchy diagnostics", "existing_data_required"),
     "diagnose_mixing_correlations": ("Finite-record correlation diagnostics", "existing_data_required"),
@@ -52,6 +53,25 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
             "Locate existing records before repeating calculations or quoting numerical results.",
             ["Focused keywords: parameters, observables, diagnostic and run identifier."],
             "Search results locate evidence; they do not validate a method or prove an asymptotic property."))
+    if _has(t, r"standard map", r"logistic map", r"lorenz", r"arnold cat", r"baker.?s map", r"user.?defined", r"custom (?:map|flow|dynamics)", r"ode", r"ordinary differential", r"equations? supplied", r"paper link", r"arxiv", r"doi") and _has(t, r"analyse", r"analyze", r"investigat", r"ergod", r"dense", r"mix", r"trajectory", r"dynamics", r"equation", r"paper", r"study"):
+        intent = "general_dynamical_system_analysis"
+        scope = [
+            "Identify map versus flow, state variables, state-space topology, parameters, initial conditions, and invariant measure (if known).",
+            "Keep Birkhoff-average behaviour distinct from dense trajectory exploration.",
+            "Report weak-mixing, strong-mixing, K-system, and Bernoulli indicators separately and only when the required assumptions and data are available.",
+            "Preserve the primary paper/source link and verify extracted equations and conventions before numerical execution.",
+        ]
+        if _has(t, r"arxiv", r"doi", r"paper", r"https?://"):
+            steps.append(_step("1 · Primary-source inspection", "search_theoretical_literature",
+                "Identify the paper and bibliographic record before extracting its dynamical model.",
+                ["Exact paper URL, DOI, arXiv identifier, or focused title/author query"],
+                "Metadata discovery is not a substitute for inspecting the primary source; inaccessible or ambiguous equations remain unresolved."))
+        steps.append(_step("2 · General dynamical-system analysis", "analyze_user_defined_dynamics",
+            "Run the common finite-data diagnostic suite for the explicitly specified discrete map or continuous-time ODE.",
+            ["System name and type (map or flow)", "state-variable names and one evolution equation per coordinate", "parameter values", "initial state", "time horizon and ODE sample interval", "state-space bounds and partition resolution"],
+            "The current generic engine reports finite-data indicators only. It does not certify dense-orbit existence, Birkhoff almost-everywhere convergence, mixing, the K-property, or Bernoulli isomorphism."))
+        if not _has(t, r"equation", r"map", r"flow", r"ode", r"standard map", r"logistic map", r"lorenz", r"arnold cat", r"baker.?s map"):
+            gates.append("The primary source must be inspected and the exact evolution equations confirmed before running numerical analysis.")
     if _has(t, r"local", r"region", r"neighbou?rhood", r"phase.?space subset", r"restricted component", r"island") and _has(t, r"ergod", r"birkhoff", r"observable", r"direction"):
         intent = "direction_dependent_local_ergodicity"
         scope = [
@@ -79,10 +99,6 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
             "Compare finite-time Birkhoff-average variance across distinct initial conditions for the selected observables.",
             ["k_r, k_theta, p", "ensemble size", "kick count and transient", "random seed"],
             "Finite-ensemble variance trends are not proofs of pointwise ergodicity; a separate region-conditioned sampling protocol is required for local phase-space claims."))
-        steps.append(_step("3 · Observable-resolved Birkhoff-variance study", "run_ergodicity_variance_study",
-            "Cross-check finite-time averages across distinct uniformly sampled initial conditions for the same nine observables.",
-            ["k_r, k_theta, p", "ensemble size", "kick count and transient", "random seed"],
-            "Finite-ensemble variance trends are not proofs of ergodicity; a separate region-conditioned sampling protocol is required for local phase-space claims."))
         if _has(t, r"weak.?mix", r"strong.?mix", r"mixing"):
             steps.append(_step("4 · Weak/strong-mixing indicators", "diagnose_mixing_hierarchy",
                 "Assess weak-mixing correlation indicators and finite-partition strong-mixing indicators separately from Birkhoff-average behaviour.",
@@ -123,7 +139,7 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
     elif _has(t, r"mean.?ergod", r"von neumann", r"l²", r"l\^2", r"d_n"):
         intent = "birkhoff_and_dense_exploration"
         scope = [
-            "The interface focuses on Birkhoff pointwise-average diagnostics and dense trajectory exploration rather than a separate mean-ergodicity classification.",
+            "The interface focuses on Birkhoff pointwise-average diagnostics and dense trajectory exploration rather than a separate Hilbert-space temporal-average classification.",
             "Clarify whether the scientific target is time-average convergence, spatial coverage, or both.",
         ]
         steps.append(_step("2 · Birkhoff-average study", "run_ergodicity_variance_study",
