@@ -59,7 +59,7 @@ $$
 
 The user supplies state-variable names, one equation per state coordinate, parameter values as JSON, one or more initial states, and a numerical horizon. The interface supports elementary arithmetic and an allow-list of mathematical functions. It does not execute arbitrary pasted Python code.
 
-Example systems include the standard map, logistic map, Arnold cat map, and Lorenz flow, provided their equations and conventions are specified. The same interface can represent other systems without adding a DKT-specific implementation.
+The workspace includes selectable, editable starting templates for the standard map, Arnold cat map, logistic map, tent map, circle map, harmonic oscillator, Lorenz flow, Rössler flow, and driven Duffing oscillator. These are convenience examples, not a closed model catalogue: users can replace the equations, parameters, initial conditions, state-space notes, and source reference, or define a different map/ODE from scratch. The templates do not silently certify invariant measures or ergodic properties.
 
 A paper URL, DOI, or arXiv identifier can be used as a source for extracting the model. The source must be inspected for the exact evolution rule, state space, parameters, coordinate conventions, and invariant measure. A link alone is not sufficient to infer missing assumptions or authorize code execution.
 
