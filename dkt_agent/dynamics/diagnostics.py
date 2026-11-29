@@ -127,9 +127,16 @@ def analyze_trajectory(
         }
 
     if bounds is None:
-        limits = [(float(np.min(data[:, i])), float(np.max(data[:, i])))
-                  for i in range(dimension)]
-        bounds_source = "observed trajectory extrema (descriptive only)"
+        limits = []
+        for axis in range(dimension):
+            lo = float(np.min(data[:, axis]))
+            hi = float(np.max(data[:, axis]))
+            if hi <= lo:
+                # A fixed coordinate still occupies one finite-resolution cell.
+                padding = max(abs(lo) * 1e-6, 1e-6)
+                lo, hi = lo - padding, hi + padding
+            limits.append((lo, hi))
+        bounds_source = "observed trajectory extrema (descriptive only; degenerate axes padded locally)"
     else:
         if len(bounds) != dimension:
             raise ValueError("bounds must provide one (min,max) pair per dimension.")
