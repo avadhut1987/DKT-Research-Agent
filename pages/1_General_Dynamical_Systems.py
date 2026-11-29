@@ -11,13 +11,20 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import streamlit as st
+from langchain_core.messages import HumanMessage
 
+from dkt_agent.agent import build_agent
 from dkt_agent.dynamics import (
     DynamicalSystem,
     SystemDefinitionError,
     analyze_trajectory,
     generate_trajectory,
 )
+
+@st.cache_resource(show_spinner=False)
+def get_research_agent():
+    return build_agent()
+
 
 st.title("General Dynamical Systems")
 st.caption(
@@ -90,9 +97,27 @@ if uploaded is not None:
             source_text = uploaded.getvalue().decode("utf-8")
             st.caption("Source code/document preview — not executed.")
             st.code(source_text[:30000], language="python" if uploaded.name.endswith(".py") else "text")
+            st.warning("Uploaded source is untrusted input. Remove API keys, passwords, and private credentials before analysis.")
+            if st.button("Ask Agent AI to inspect this source (no code execution)", type="secondary"):
+                prompt = (
+                    "Perform static scientific inspection of the following user-provided source. "
+                    "Do not execute it, do not run simulations, and do not call numerical tools. "
+                    "Identify the evolution equations, state variables, parameters, state space, "
+                    "time convention, and any stated invariant measure. Translate the model into "
+                    "the declarative equation format supported by Agent AI. Explicitly flag ambiguity "
+                    "and do not invent missing assumptions.\n\n"
+                    "SOURCE FILE: " + uploaded.name + "\n\n" + source_text[:30000]
+                )
+                with st.spinner("Inspecting source text without executing it..."):
+                    response = get_research_agent().invoke({
+                        "messages": [HumanMessage(content=prompt)]
+                    })
+                final_message = response["messages"][-1]
+                st.markdown(final_message.content if isinstance(final_message.content, str)
+                            else str(final_message.content))
             st.info(
-                "Paste the relevant model definition into the Agent AI conversation "
-                "to have its equations extracted and checked before numerical use."
+                "The extracted equations are a proposal. Verify the model conventions "
+                "before entering them into the numerical workspace."
             )
         except UnicodeDecodeError:
             st.error("This source file is not valid UTF-8 text.")
