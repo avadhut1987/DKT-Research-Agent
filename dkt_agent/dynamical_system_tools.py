@@ -150,3 +150,100 @@ def diagnose_symbolic_hierarchy_csv(
     }
     result["dropped_non_numeric_rows"] = int(len(frame) - len(points))
     return json.dumps(result, indent=2, ensure_ascii=False)
+
+
+@tool
+def inspect_dynamical_system_source(source_url: str, max_chars: int = 20000) -> str:
+    """Inspect a scholarly or source-code URL supplied for a dynamical system.
+
+    Supports arXiv abstract/full-text records, DOI metadata via Crossref, and
+    individual raw GitHub text files. Source code is returned as text only and
+    is never executed. Arbitrary web hosts and binary files are not fetched.
+    """
+    import re
+    from urllib.parse import quote, unquote, urlparse
+    from urllib.request import Request, urlopen
+
+    from dkt_agent.literature import read_arxiv_paper
+
+    if not isinstance(source_url, str) or not source_url.strip():
+        raise ValueError("A non-empty source URL is required.")
+    if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 1000 <= max_chars <= 40000:
+        raise ValueError("max_chars must be between 1000 and 40000.")
+    parsed = urlparse(source_url.strip())
+    if parsed.scheme != "https":
+        raise ValueError("Only HTTPS source URLs are accepted.")
+
+    host = (parsed.hostname or "").lower()
+    path = unquote(parsed.path).strip("/")
+
+    if host in {"arxiv.org", "www.arxiv.org"}:
+        match = re.match(r"^(?:abs|html|pdf)/([^/?#]+)", path)
+        if not match:
+            raise ValueError("Use an arXiv abstract, HTML, or PDF URL.")
+        arxiv_id = match.group(1).removesuffix(".pdf")
+        result = read_arxiv_paper(arxiv_id, max_chars=max_chars)
+        result["source_kind"] = "arXiv paper text"
+        result["execution"] = "No source code is executed."
+        return json.dumps(result, indent=2, ensure_ascii=False)
+
+    if host in {"doi.org", "dx.doi.org"}:
+        doi = path
+        if not doi or not re.fullmatch(r"10\.\d{4,9}/[-._;()/:A-Z0-9]+", doi, flags=re.IGNORECASE):
+            raise ValueError("The DOI URL does not contain a valid DOI identifier.")
+        api_url = "https://api.crossref.org/works/" + quote(doi, safe="/")
+        request = Request(api_url, headers={"User-Agent": "AgentAI-DynamicalSystems/1.0", "Accept": "application/json"})
+        with urlopen(request, timeout=18) as response:
+            metadata = json.loads(response.read(1_000_000).decode("utf-8"))
+        item = metadata.get("message", {})
+        abstract = re.sub(r"<[^>]+>", " ", item.get("abstract", "") or "")
+        result = {
+            "status": "metadata_retrieved",
+            "source_kind": "DOI / Crossref metadata",
+            "doi": doi,
+            "title": item.get("title", []),
+            "authors": item.get("author", []),
+            "container_title": item.get("container-title", []),
+            "published": item.get("published", {}),
+            "publisher": item.get("publisher"),
+            "abstract": " ".join(abstract.split())[:max_chars],
+            "url": item.get("URL"),
+            "limitations": [
+                "Crossref metadata is not the article full text.",
+                "Equations, assumptions and proofs must be checked in the primary publication.",
+            ],
+        }
+        return json.dumps(result, indent=2, ensure_ascii=False)
+
+    raw_url = None
+    if host == "raw.githubusercontent.com":
+        raw_url = source_url.strip()
+    elif host == "github.com":
+        match = re.match(r"^([^/]+)/([^/]+)/blob/([^/]+)/(.+)$", path)
+        if match:
+            owner, repository, branch, file_path = match.groups()
+            raw_url = f"https://raw.githubusercontent.com/{owner}/{repository}/{branch}/{file_path}"
+    if raw_url:
+        request = Request(raw_url, headers={"User-Agent": "AgentAI-DynamicalSystems/1.0", "Accept": "text/plain"})
+        with urlopen(request, timeout=18) as response:
+            content_type = response.headers.get("Content-Type", "")
+            raw = response.read(250_001)
+        if len(raw) > 250_000:
+            raise ValueError("Source file exceeds the 250 KB text-inspection limit.")
+        if "text" not in content_type and "json" not in content_type and "octet-stream" not in content_type:
+            raise ValueError(f"Unsupported source content type: {content_type or 'unknown'}.")
+        text = raw.decode("utf-8", errors="replace")
+        return json.dumps({
+            "status": "source_text_retrieved",
+            "source_kind": "GitHub source file",
+            "url": raw_url,
+            "characters_total": len(text),
+            "truncated": len(text) > max_chars,
+            "content": text[:max_chars],
+            "execution": "Source code is displayed for inspection only; it is never executed.",
+        }, indent=2, ensure_ascii=False)
+
+    raise ValueError(
+        "Unsupported source URL. Supported inputs are arXiv records, DOI links, "
+        "and individual GitHub blob/raw text-file links."
+    )
