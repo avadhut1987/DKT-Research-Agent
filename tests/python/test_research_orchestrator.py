@@ -93,7 +93,7 @@ class TestResearchOrchestrator(unittest.TestCase):
     def test_langchain_planner_tool_contract(self):
         self.assertEqual(plan_dkt_research.name, "plan_dkt_research")
         result = json.loads(plan_dkt_research.invoke({
-            "research_question": "Investigate mean ergodicity."
+            "research_question": "Investigate Birkhoff averages and dense exploration for a user-defined map."
         }))
         self.assertEqual(result["status"], "plan_created")
         self.assertFalse(result["execution_performed"])
