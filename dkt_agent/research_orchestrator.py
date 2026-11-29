@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any
 
-PLANNER_VERSION = "0.3.0"
+PLANNER_VERSION = "0.4.0"
 CAPABILITIES = {
     "search_research_evidence": ("Search existing research evidence", "read_only"),
     "read_research_csv_tool": ("Inspect an existing research CSV", "read_only"),
@@ -19,8 +19,8 @@ CAPABILITIES = {
     "run_dkt_comparison_study": ("Controlled two-trajectory comparison", "new_numerical_data"),
     "run_dkt_geometry_ensemble_comparison": ("Matched local-cloud phase-space geometry comparison", "new_numerical_data"),
     "compare_dkt_periodic_orbits": ("Fixed-k_r periodic-orbit geometry comparison", "new_numerical_data"),
-    "mean_ergodicity_langchain_tool": ("von Neumann L² mean-ergodicity diagnostic", "new_numerical_data"),
     "diagnose_direction_dependent_local_ergodicity": ("Region-conditioned, observable-resolved local ergodicity investigation", "new_numerical_data"),
+    "analyze_user_defined_dynamics": ("Analyze a user-defined map or ODE with finite-data diagnostics", "new_numerical_data"),
     "run_ergodicity_variance_study": ("Birkhoff-average ensemble variance", "new_numerical_data"),
     "diagnose_mixing_hierarchy": ("Combined ergodic-hierarchy diagnostics", "existing_data_required"),
     "diagnose_mixing_correlations": ("Finite-record correlation diagnostics", "existing_data_required"),
@@ -60,7 +60,7 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
             "Evaluate X, Y, Z and selected quadratic/cross observables independently; retain all observable-wise results.",
             "Use the regional area mean only as an invariant-measure candidate when the region passes the finite-sample invariance screen.",
             "If the screen fails, report conditional-start Birkhoff statistics descriptively and do not make a local-ergodicity claim.",
-            "A passing finite-sample leakage screen is not proof of an invariant component, mean ergodicity, pointwise ergodicity or mixing.",
+            "A passing finite-sample leakage screen is not proof of an invariant component, pointwise ergodicity or mixing.",
         ]
         steps.append(_step("2 · Region-conditioned directional ergodicity", "diagnose_direction_dependent_local_ergodicity",
             "Test whether a specified spherical region is numerically retained by the map, then compare finite-time Birkhoff-average spreads for X, Y, Z and selected higher-order observables.",
@@ -71,21 +71,21 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
         intent = "direction_dependent_ergodicity"
         scope = [
             "Evaluate X, Y, Z and selected quadratic/cross observables separately; do not collapse them into one global verdict.",
-            "Use mean-ergodicity and finite-time Birkhoff-average diagnostics as distinct, complementary tests.",
+            "Use finite-time Birkhoff-average diagnostics and dense trajectory-coverage diagnostics as distinct investigations.",
             "Report conclusions only for the tested observables, sampling domain, initial-condition ensemble and time windows.",
             "Observable-wise differences do not by themselves establish ergodicity on a spatially restricted region of phase space.",
         ]
-        steps.append(_step("2 · Observable-resolved mean-ergodicity test", "mean_ergodicity_langchain_tool",
-            "The nine-observable battery tests whether the finite-data L² indicator behaves differently for X, Y, Z and quadratic/cross observables.",
-            ["k_r, k_theta, p", "observables: x, y, z, x2, y2, z2, xy, yz, xz", "maximum N", "initial-condition count M", "random seed"],
-            "D_N is a finite-sampling L² indicator for each tested observable under uniform full-sphere sampling; it is not a proof of pointwise ergodicity or local ergodicity on a restricted phase-space region."))
+        steps.append(_step("2 · Observable-resolved Birkhoff-variance study", "run_ergodicity_variance_study",
+            "Compare finite-time Birkhoff-average variance across distinct initial conditions for the selected observables.",
+            ["k_r, k_theta, p", "ensemble size", "kick count and transient", "random seed"],
+            "Finite-ensemble variance trends are not proofs of pointwise ergodicity; a separate region-conditioned sampling protocol is required for local phase-space claims."))
         steps.append(_step("3 · Observable-resolved Birkhoff-variance study", "run_ergodicity_variance_study",
             "Cross-check finite-time averages across distinct uniformly sampled initial conditions for the same nine observables.",
             ["k_r, k_theta, p", "ensemble size", "kick count and transient", "random seed"],
             "Finite-ensemble variance trends are not proofs of ergodicity; a separate region-conditioned sampling protocol is required for local phase-space claims."))
         if _has(t, r"weak.?mix", r"strong.?mix", r"mixing"):
             steps.append(_step("4 · Weak/strong-mixing indicators", "diagnose_mixing_hierarchy",
-                "Assess the implemented weak-mixing observable indicator and finite-partition strong-mixing alpha indicator separately from observable-wise mean ergodicity.",
+                "Assess weak-mixing correlation indicators and finite-partition strong-mixing indicators separately from Birkhoff-average behaviour.",
                 ["2–24 exact same-map trajectory CSV paths", "distinct initial conditions", "verified common k_r, k_theta and p", "transient, maximum lag and partition resolution"],
                 "The weak-mixing test covers only the implemented Cartesian observables and finite records. The strong-mixing alpha estimate is restricted to a finite partition and sampled lags, not the supremum over all measurable sets. Neither proves asymptotic mixing."))
             if existing_data_available is not True:
@@ -109,29 +109,31 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
                 "Evolve a common local angular grid under both maps and compare the finite-time cloud's principal spreads, orientation and matched-point separations.",
                 ["k_r", "two k_theta values", "local patch centre (theta_0, phi_0)", "angular patch widths", "grid resolution", "kick count", "p"],
                 "Finite-time cloud covariance and matched-point separations describe deformation of the chosen initial-condition patch; they do not establish an invariant region, local ergodicity or changed chaoticity."))
+    elif _has(t, r"dense.?explor", r"trajectory coverage", r"orbit coverage", r"phase.?space coverage"):
+        intent = "dense_trajectory_exploration"
+        scope = [
+            "Define the accessible state space, topology, and coverage bounds before interpreting occupied cells.",
+            "Quantify finite-resolution coverage and its dependence on observation time and partition resolution.",
+            "Keep dense-orbit questions distinct from Birkhoff ergodicity and mixing.",
+        ]
+        steps.append(_step("2 · Dense trajectory exploration", "analyze_user_defined_dynamics",
+            "Generate or analyze a declared map/flow trajectory and report finite-resolution partition coverage.",
+            ["System type (map or ODE flow)", "state variables and evolution equations", "parameters and initial state", "time horizon and ODE sampling interval where applicable", "state-space bounds and partition resolution"],
+            "A finite trajectory and finite partition cannot prove mathematical density of an orbit; observed-extrema bounds are descriptive only."))
     elif _has(t, r"mean.?ergod", r"von neumann", r"l²", r"l\^2", r"d_n"):
-        intent = "mean_ergodicity"
-        scope = ["Treat mean ergodicity separately from Birkhoff/pointwise ergodicity and mixing.",
-                 "Use multiple observables and report finite-sampling uncertainty."]
-        steps.append(_step("2 · Mean-ergodicity test", "mean_ergodicity_langchain_tool",
-            "The requested quantity is the finite-sampling von Neumann L² distance D_N.",
-            ["k_r, k_theta, p", "observable battery", "maximum N", "initial-condition count M", "random seed"],
-            "Finite N and M estimates are indicators, not a proof of an asymptotic L² limit or pointwise ergodicity."))
-        if _has(t, r"birkhoff", r"pointwise", r"variance", r"ensemble"):
-            steps.append(_step("3 · Time-average follow-up", "run_ergodicity_variance_study",
-                "Compare finite-time Birkhoff-average variance across sampled initial conditions.",
-                ["Map parameters", "ensemble size", "time-window checkpoints", "seed"],
-                "Finite-ensemble variance decay does not establish pointwise ergodicity."))
-        if _has(t, r"weak.?mix", r"strong.?mix", r"mixing"):
-            steps.append(_step("4 · Weak/strong-mixing indicators", "diagnose_mixing_hierarchy",
-                "Add the finite-record weak-mixing observable test and finite-partition strong-mixing indicator as separate reported diagnostics.",
-                ["2–24 exact trajectory CSV paths from distinct initial conditions", "verified common k_r, k_theta and p", "transient", "maximum lag", "spherical partition resolution"],
-                "The weak-mixing indicator tests only the implemented Cartesian observables over finite records. The strong-mixing alpha estimate uses a finite-partition approximation and sampled lags; it is not the supremum over all measurable sets. Neither is a proof of asymptotic mixing."))
-            if existing_data_available is not True:
-                gates.append("The mixing follow-up requires an existing ensemble generated under one verified map. Locate suitable trajectories or explicitly authorize an ensemble-generation workflow.")
+        intent = "birkhoff_and_dense_exploration"
+        scope = [
+            "The interface focuses on Birkhoff pointwise-average diagnostics and dense trajectory exploration rather than a separate mean-ergodicity classification.",
+            "Clarify whether the scientific target is time-average convergence, spatial coverage, or both.",
+        ]
+        steps.append(_step("2 · Birkhoff-average study", "run_ergodicity_variance_study",
+            "Compare finite-time Birkhoff averages across sampled initial conditions.",
+            ["Map parameters", "observable set", "ensemble size", "time-window checkpoints", "seed"],
+            "Finite-ensemble variance trends are not proofs of almost-everywhere Birkhoff convergence."))
+        gates.append("For dense exploration, supply or identify the state-space bounds and a trajectory-generating implementation; finite coverage is not a proof of density.")
     elif _has(t, r"weak.?mix", r"strong.?mix", r"mixing", r"ergodic hierarchy", r"hierarchy"):
         intent = "ergodic_hierarchy"
-        scope = ["Keep mean ergodicity, Birkhoff behaviour, weak-mixing indicators and strong-mixing indicators distinct.",
+        scope = ["Keep Birkhoff-average behaviour, dense exploration, weak-mixing indicators and strong-mixing indicators distinct.",
                  "Verify that ensemble trajectories share identical k_r, k_theta and p."]
         steps.append(_step("2 · Ensemble hierarchy", "diagnose_mixing_hierarchy",
             "The combined workflow reports complementary finite-data diagnostics without assigning an asymptotic verdict.",
@@ -262,7 +264,7 @@ def build_research_plan(research_question: str, *, existing_data_available: bool
         "clarifications_or_gates": list(dict.fromkeys(gates)),
         "scientific_guardrails": [
             "A recommended tool is not evidence that it has run.",
-            "Finite-data diagnostics do not prove asymptotic ergodicity, weak mixing or strong mixing.",
+            "Finite-data diagnostics do not prove dense-orbit existence, Birkhoff almost-everywhere convergence, weak mixing, strong mixing, the K-property or Bernoulli isomorphism.",
             "k_r controls classical chaoticity; k_theta changes phase-space geometry, not chaoticity.",
             "Report observations, interpretation, limitations, unresolved claims and decisions separately."
         ],
