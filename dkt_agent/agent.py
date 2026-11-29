@@ -42,6 +42,9 @@ from dkt_agent.dynamical_system_tools import (
     diagnose_dense_exploration_csv,
     diagnose_symbolic_hierarchy_csv,
     inspect_dynamical_system_source,
+    diagnose_birkhoff_ensemble_csv,
+    diagnose_weak_mixing_ensemble_csv,
+    diagnose_strong_mixing_partition_csv,
 )
 from dkt_agent.periodic_orbit_tools import periodic_orbit_langchain_tool, periodic_orbit_comparison_langchain_tool
 from dkt_agent.research_orchestrator import plan_dkt_research
@@ -58,7 +61,8 @@ GENERAL SYSTEM-INGESTION AND EXECUTION POLICY
 4. Never assume the unit sphere, a uniform measure, periodic coordinates, bounded phase space, or DKT parameter conventions for a non-DKT system.
 5. Never execute downloaded code, uploaded source files, shell commands, or arbitrary mathematical strings. Equations are not executable code. Use an explicitly reviewed trusted adapter or user-supplied trajectory data. State clearly when an adapter is not yet available.
 6. Use assess_dynamical_system to validate a declarative system specification and identify the prerequisites for each scientific investigation. Use diagnose_dense_exploration_csv for finite-resolution coverage of a CSV trajectory stored under results/.
-7. Preserve existing DKT tools and results for DKT requests. Do not route a non-DKT system into a DKT-specific tool.
+7. For generic Birkhoff, weak-mixing and strong-mixing ensemble investigations, use diagnose_birkhoff_ensemble_csv, diagnose_weak_mixing_ensemble_csv and diagnose_strong_mixing_partition_csv. Require a trajectory identifier column and verify all trajectories share the same system, parameters, time convention and ensemble protocol. Birkhoff and weak-mixing screens require justified invariant-measure means; strong mixing requires a declared state-space partition with at most 16 cells.
+8. Preserve existing DKT tools and results for DKT requests. Do not route a non-DKT system into a DKT-specific tool.
 8. If required mathematical structure or data are missing, identify the exact missing item and why it matters. Do not invent an invariant measure, generating partition, state-space bounds, or dynamics implementation.
 9. Make mathematical notation readable with LaTeX. Return structured numerical results as valid JSON where appropriate, preserving units, parameter names, provenance, and uncertainty.
 10. Separate mathematical proof, numerical evidence, inconclusive results, non-applicability, and unimplemented capabilities. Finite computations do not prove asymptotic dynamical properties.
@@ -480,6 +484,9 @@ def build_agent():
             diagnose_dense_exploration_csv,
             diagnose_symbolic_hierarchy_csv,
             inspect_dynamical_system_source,
+            diagnose_birkhoff_ensemble_csv,
+            diagnose_weak_mixing_ensemble_csv,
+            diagnose_strong_mixing_partition_csv,
             periodic_orbit_langchain_tool,
             periodic_orbit_comparison_langchain_tool,
             plan_dkt_research,
