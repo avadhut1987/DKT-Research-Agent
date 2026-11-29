@@ -191,3 +191,46 @@ def test_explicit_time_dependence_for_maps_and_ode_flows():
     )
     flow_path = generate_trajectory(flow, [0.0], 100, dt=0.01)
     assert flow_path[-1, 0] == pytest.approx(0.5, rel=1e-7, abs=1e-8)
+
+
+def test_all_reviewed_example_templates_generate_finite_trajectories():
+    from dkt_agent.dynamics.examples import SYSTEM_EXAMPLES
+
+    for label, example in SYSTEM_EXAMPLES.items():
+        variables = tuple(
+            item.strip() for item in example["state_variables"].split(",")
+        )
+        equations = tuple(
+            line.strip() for line in example["equations"].splitlines()
+        )
+        initial = [
+            float(item.strip())
+            for item in example["initial_state"].split(",")
+        ]
+        system = DynamicalSystem(
+            name=example["name"],
+            kind=example["kind"],
+            state_variables=variables,
+            equations=equations,
+            parameters=example["parameters"],
+        )
+        trajectory = generate_trajectory(
+            system, initial, 12, dt=example["dt"]
+        )
+        assert trajectory.shape == (13, len(variables)), label
+        assert np.isfinite(trajectory).all(), label
+
+
+def test_tent_map_template_matches_standard_tent_map_definition():
+    from dkt_agent.dynamics.examples import SYSTEM_EXAMPLES
+
+    example = SYSTEM_EXAMPLES["Tent map"]
+    system = DynamicalSystem(
+        name=example["name"],
+        kind=example["kind"],
+        state_variables=("x",),
+        equations=tuple(example["equations"].splitlines()),
+        parameters=example["parameters"],
+    )
+    trajectory = generate_trajectory(system, [0.23], 2)
+    assert np.allclose(trajectory[:, 0], [0.23, 0.46, 0.92])
