@@ -356,7 +356,7 @@ if run:
     st.line_chart(chart_frame, height=340)
 
     tabs = st.tabs([
-        "Birkhoff averages",
+        "Birkhoff / pointwise",
         "Dense exploration",
         "Weak mixing",
         "Strong mixing",
@@ -365,7 +365,7 @@ if run:
     ])
     with tabs[0]:
         st.markdown(
-            "### Birkhoff time-average diagnostics"
+            "### Birkhoff pointwise-average diagnostics"
             "\nFor each coordinate observable, inspect running averages and "
             "block-to-block variation. This is finite-trajectory evidence, "
             "not a proof of almost-everywhere convergence or ergodicity."
