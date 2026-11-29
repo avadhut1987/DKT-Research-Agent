@@ -1,0 +1,192 @@
+"""Finite-data diagnostics for trajectories from arbitrary dynamical systems.
+
+Every reported quantity is conditional on the supplied trajectory, sampling,
+partition, observables, and finite observation window.  These routines do not
+certify asymptotic ergodicity, mixing, K, or Bernoulli properties.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+import numpy as np
+
+
+def _autocorrelation(values: np.ndarray, max_lag: int) -> np.ndarray:
+    centered = np.asarray(values, dtype=float) - float(np.mean(values))
+    variance = float(np.mean(centered * centered))
+    if variance <= np.finfo(float).eps:
+        return np.ones(max_lag + 1, dtype=float)
+    result = np.empty(max_lag + 1, dtype=float)
+    for lag in range(max_lag + 1):
+        result[lag] = float(np.mean(centered[:len(centered)-lag or None] *
+                                    centered[lag:]) / variance)
+    return result
+
+
+def analyze_trajectory(
+    trajectory: np.ndarray,
+    *,
+    max_lag: int = 100,
+    bins: int = 20,
+    bounds: Sequence[tuple[float, float]] | None = None,
+    block_count: int = 8,
+) -> dict[str, Any]:
+    """Return descriptive Birkhoff, coverage, correlation, entropy and block tests."""
+    data = np.asarray(trajectory, dtype=float)
+    if data.ndim != 2 or data.shape[0] < 4 or data.shape[1] < 1:
+        raise ValueError("trajectory must be a 2D array with >=4 samples.")
+    if not np.all(np.isfinite(data)):
+        raise ValueError("trajectory contains non-finite values.")
+    if isinstance(bins, bool) or bins < 2:
+        raise ValueError("bins must be an integer >= 2.")
+    if isinstance(max_lag, bool) or max_lag < 1:
+        raise ValueError("max_lag must be a positive integer.")
+    max_lag = min(int(max_lag), data.shape[0] - 2)
+    dimension = data.shape[1]
+
+    observables = {}
+    for axis in range(dimension):
+        values = data[:, axis]
+        checkpoints = sorted(set(max(2, int(n)) for n in
+                                  np.geomspace(2, len(values), num=min(12, len(values)-1))))
+        averages = [float(np.mean(values[:n])) for n in checkpoints]
+        blocks = np.array_split(values, min(block_count, len(values)))
+        block_means = [float(np.mean(block)) for block in blocks if len(block)]
+        observables[f"x{axis + 1}"] = {
+            "time_average": float(np.mean(values)),
+            "running_average_checkpoints": [
+                {"samples": n, "average": average}
+                for n, average in zip(checkpoints, averages)
+            ],
+            "block_average_mean": float(np.mean(block_means)),
+            "block_average_std": float(np.std(block_means, ddof=0)),
+            "autocorrelation": _autocorrelation(values, max_lag).tolist(),
+        }
+
+    if bounds is None:
+        limits = [(float(np.min(data[:, i])), float(np.max(data[:, i])))
+                  for i in range(dimension)]
+        bounds_source = "observed trajectory extrema (descriptive only)"
+    else:
+        if len(bounds) != dimension:
+            raise ValueError("bounds must provide one (min,max) pair per dimension.")
+        limits = [(float(lo), float(hi)) for lo, hi in bounds]
+        if any(not np.isfinite(lo + hi) or hi <= lo for lo, hi in limits):
+            raise ValueError("Each coverage bound must be finite with max > min.")
+        bounds_source = "user-specified state-space bounds"
+
+    normalized = np.column_stack([
+        (data[:, i] - lo) / (hi - lo) for i, (lo, hi) in enumerate(limits)
+    ])
+    inside = np.all((normalized >= 0) & (normalized <= 1), axis=1)
+    clipped = np.clip(normalized[inside], 0, 1)
+    occupied = 0
+    if len(clipped):
+        indices = np.minimum((clipped * bins).astype(int), bins - 1)
+        occupied = len(np.unique(indices, axis=0))
+    total_cells = bins ** dimension
+    coverage = occupied / total_cells
+
+    # Empirical partition entropy and block-independence diagnostics are
+    # meaningful only relative to the selected finite partition.
+    if len(clipped):
+        symbols = np.minimum((clipped * bins).astype(int), bins - 1)
+        if dimension == 1:
+            labels = symbols[:, 0]
+        else:
+            labels = np.ravel_multi_index(symbols.T, (bins,) * dimension)
+        counts = np.bincount(labels)
+        probabilities = counts[counts > 0] / len(labels)
+        partition_entropy = float(-np.sum(probabilities * np.log(probabilities)))
+        normalized_partition_entropy = (
+            partition_entropy / np.log(total_cells) if total_cells > 1 else 0.0
+        )
+    else:
+        labels = np.array([], dtype=int)
+        partition_entropy = 0.0
+        normalized_partition_entropy = 0.0
+
+    # Lagged finite-partition dependence proxy, not the full alpha coefficient.
+    dependence = []
+    for lag in sorted(set([1, 2, 5, 10, max_lag])):
+        if lag >= len(labels):
+            continue
+        left, right = labels[:-lag], labels[lag:]
+        dependence.append({
+            "lag": int(lag),
+            "symbol_match_fraction": float(np.mean(left == right)),
+        })
+
+    # Compare empirical adjacent block distributions using total-variation
+    # distance. This is a finite-data stationarity/structure diagnostic.
+    chunk_distributions = []
+    for chunk in np.array_split(labels, min(block_count, max(1, len(labels)))):
+        if len(chunk):
+            p = np.bincount(chunk, minlength=total_cells).astype(float)
+            p /= p.sum()
+            chunk_distributions.append(p)
+    block_tv = []
+    for index in range(len(chunk_distributions) - 1):
+        block_tv.append(float(0.5 * np.sum(np.abs(
+            chunk_distributions[index] - chunk_distributions[index + 1]
+        ))))
+
+    return {
+        "sample_count": int(len(data)),
+        "dimension": int(dimension),
+        "birkhoff_observable_diagnostics": observables,
+        "dense_exploration": {
+            "occupied_partition_cells": int(occupied),
+            "total_partition_cells": int(total_cells),
+            "coverage_fraction": float(coverage),
+            "samples_inside_bounds": int(np.sum(inside)),
+            "samples_outside_bounds": int(len(data) - np.sum(inside)),
+            "partition_bins_per_dimension": int(bins),
+            "bounds": [{"minimum": lo, "maximum": hi} for lo, hi in limits],
+            "bounds_source": bounds_source,
+            "interpretation": (
+                "Finite-resolution coverage only; increasing coverage does not "
+                "prove that an orbit is mathematically dense."
+            ),
+        },
+        "weak_mixing_indicators": {
+            "cesaro_mean_squared_autocorrelation": {
+                name: float(np.mean(np.square(values["autocorrelation"][1:])))
+                for name, values in observables.items()
+            },
+            "interpretation": (
+                "Finite-lag, finite-record observable diagnostic; not a proof "
+                "of weak mixing."
+            ),
+        },
+        "strong_mixing_indicators": {
+            "finite_partition_symbol_match_fraction": dependence,
+            "interpretation": (
+                "A descriptive finite-partition dependence proxy, not the "
+                "measure-theoretic alpha-mixing coefficient."
+            ),
+        },
+        "k_system_indicators": {
+            "finite_partition_entropy_nats": partition_entropy,
+            "normalized_partition_entropy": normalized_partition_entropy,
+            "adjacent_block_total_variation": block_tv,
+            "interpretation": (
+                "Finite-partition entropy and block-stability diagnostics do "
+                "not establish the K-property or positive Kolmogorov-Sinai entropy."
+            ),
+        },
+        "bernoulli_indicators": {
+            "adjacent_block_total_variation": block_tv,
+            "symbol_match_fraction_by_lag": dependence,
+            "interpretation": (
+                "Finite symbolic dependence checks do not establish Bernoulli "
+                "isomorphism or independence of all finite blocks."
+            ),
+        },
+        "scientific_status": "NUMERICAL_DIAGNOSTICS_ONLY",
+        "global_conclusion": (
+            "No asymptotic ergodic-hierarchy property is certified by a finite "
+            "single-trajectory record."
+        ),
+    }
