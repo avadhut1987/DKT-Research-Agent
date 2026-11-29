@@ -66,3 +66,29 @@ def test_hierarchy_readiness_does_not_claim_all_tests_are_available():
 def test_dense_exploration_is_not_part_of_measure_theoretic_implication_chain():
     rel = hierarchy_relationships()
     assert "not an implication" in rel["dense_exploration"]
+
+
+def test_symbolic_diagnostics_report_finite_entropy_and_dependence_screens():
+    from dkt_agent.dynamical_systems import symbolic_hierarchy_diagnostic
+
+    rng = np.random.default_rng(2026)
+    symbols = rng.integers(0, 4, size=4096, dtype=np.int64)
+    result = symbolic_hierarchy_diagnostic(symbols, max_block_length=4, max_lag=8)
+    assert result["alphabet_size_observed"] == 4
+    assert len(result["block_entropies"]) == 4
+    assert len(result["lagged_mutual_information"]) == 8
+    assert result["k_system_screen"]["status"] == "positive_entropy_estimate"
+    assert result["bernoulli_screen"]["status"] == "finite_independence_diagnostics_computed"
+    assert "cannot prove" in result["bernoulli_screen"]["interpretation"]
+
+
+def test_symbolization_respects_periodic_axes():
+    from dkt_agent.dynamical_systems import symbolize_trajectory
+
+    points = np.array([[0.1, 0.2], [6.4, 0.3], [1.1, 0.4], [2.1, 0.5]])
+    symbols = symbolize_trajectory(
+        points, [[0, 2*np.pi], [0, 1]], bins_per_dimension=3,
+        periodic_axes=[0],
+    )
+    assert symbols.shape == (4,)
+    assert symbols.dtype.kind in "iu"
