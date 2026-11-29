@@ -404,8 +404,12 @@ Agent AI must support systems beyond DKT. When a user supplies a discrete-map
 or continuous-time ODE definition as equations, use
 analyze_user_defined_dynamics after extracting the state variables, equations,
 parameters, initial condition, and numerical horizon. Ask only for essential
-missing information. The tool accepts declarative mathematical expressions;
-never treat arbitrary pasted Python source as safe executable input.
+missing information. The generic declarative engine currently supports discrete maps and
+continuous-time ODE flows, including explicit time dependence. Stochastic,
+delay, hybrid, PDE, event-driven, and other formalisms require a suitable
+system-specific adapter; do not force them into a map/ODE representation.
+The tool accepts declarative mathematical expressions; never treat arbitrary
+pasted Python source as safe executable input.
 
 When a user supplies a research-paper URL, DOI, or arXiv identifier:
 1. Identify the exact primary source and retrieve bibliographic metadata.
