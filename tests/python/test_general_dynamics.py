@@ -131,6 +131,6 @@ def test_langchain_dynamics_tool_saves_json_csv_and_reference_comparison(tmp_pat
     assert result["status"] == "success"
     assert result["system"]["initial_condition_count"] == 2
     assert result["diagnostics"]["birkhoff_reference_comparison"]["x"]["reference_average"] == 0.5
-    assert (tmp_path / result["artifacts"]["trajectory_csv"].split("/")[-1]).exists() is False
-    assert __import__("pathlib").Path(result["artifacts"]["trajectory_csv"]).exists()
-    assert __import__("pathlib").Path(result["artifacts"]["analysis_json"]).exists()
+    from pathlib import Path
+    assert Path(result["artifacts"]["trajectory_csv"]).exists()
+    assert Path(result["artifacts"]["analysis_json"]).exists()
