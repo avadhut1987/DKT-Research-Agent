@@ -29,3 +29,22 @@ def test_adapter_rejects_bad_initial_state_and_unknown_adapter():
         simulate_registered_system("logistic_map", [1.2], {"r": 4.0}, nsteps=5)
     with pytest.raises(ValueError):
         simulate_registered_system("not_registered", [0.2], {}, nsteps=5)
+
+
+def test_harmonic_oscillator_rk4_adapter_tracks_analytic_solution():
+    result = simulate_registered_system(
+        "harmonic_oscillator", [1.0, 0.0],
+        {"omega": 1.0, "dt": 0.01}, nsteps=100,
+    )
+    assert np.allclose(result["trajectory"][-1], [np.cos(1.0), -np.sin(1.0)], atol=1e-8)
+    assert result["state_dimension"] == 2
+
+
+def test_lorenz_flow_adapter_returns_finite_state_history():
+    result = simulate_registered_system(
+        "lorenz_flow", [1.0, 1.0, 1.0],
+        {"sigma": 10.0, "rho": 28.0, "beta": 8/3, "dt": 0.001},
+        nsteps=100,
+    )
+    assert result["trajectory"].shape == (101, 3)
+    assert np.isfinite(result["trajectory"]).all()
