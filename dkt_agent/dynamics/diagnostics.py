@@ -43,14 +43,11 @@ def _finite_partition_alpha_proxy(labels: np.ndarray, lag: int, max_atoms: int =
     joint /= len(left)
     delta = joint - np.outer(joint.sum(axis=1), joint.sum(axis=0))
     if count <= max_atoms:
-        masks = [
-            np.array([(mask >> bit) & 1 for bit in range(count)], dtype=float)
+        masks = np.asarray([
+            [(mask >> bit) & 1 for bit in range(count)]
             for mask in range(1, 1 << count)
-        ]
-        estimate = max(
-            abs(float(a @ delta @ b))
-            for a in masks for b in masks
-        )
+        ], dtype=float)
+        estimate = float(np.max(np.abs(masks @ delta @ masks.T)))
         method = "exhaustive unions of observed one-time partition atoms"
     else:
         estimate = float(np.max(np.abs(delta)))
