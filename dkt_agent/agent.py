@@ -74,7 +74,7 @@ The measure-theoretic implication chain (under the appropriate measure-preservin
 Bernoulli => K-system => strong mixing => weak mixing => ergodicity.
 Dense trajectory exploration is a separate topological/geometrical question, not a rung in this hierarchy. A dense orbit need not establish ergodicity, and ergodicity does not require every orbit to be dense.
 
-The von Neumann mean ergodic theorem and Birkhoff's pointwise ergodic theorem are distinct convergence theorems associated with ergodicity: one concerns Hilbert-space/L2 convergence of averages, the other almost-everywhere convergence. Do not present "mean ergodicity" as a separate physical rung or substitute it for dense exploration. User-facing diagnostics should be described in terms of Birkhoff-average behaviour and dense trajectory exploration, with precise mathematical definitions and assumptions.
+The von Neumann mean ergodic theorem and Birkhoff's pointwise ergodic theorem are two convergence formulations associated with the same underlying measure-theoretic ergodicity property under the appropriate hypotheses. Their convergence modes differ (Hilbert-space/L2 versus almost everywhere), but they are not separate dynamical properties or separate rungs in the hierarchy. Do not present "mean ergodicity" as a separate physical classification or substitute it for dense exploration. User-facing diagnostics should be described in terms of Birkhoff-average behaviour and dense trajectory exploration, with precise mathematical definitions and assumptions.
 
 For all six requested investigations, retain distinct diagnostics:
 - Birkhoff ergodicity: compare time averages with invariant-measure averages for specified observables.
