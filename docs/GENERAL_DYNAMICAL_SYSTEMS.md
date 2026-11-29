@@ -48,7 +48,10 @@ isomorphism.
 ## Trusted simulation adapters
 
 The adapter registry is the execution boundary. Built-in, reviewed examples currently
-include the standard map, Arnold cat map, logistic map, tent map, and circle map.
+include the standard map, Arnold cat map, logistic map, tent map, circle map,
+harmonic oscillator, Lorenz flow, Rössler flow, and driven Duffing oscillator.
+The continuous-time examples use a fixed-step fourth-order Runge–Kutta integrator;
+step-size sensitivity should be checked for each application.
 A trusted project developer can register another adapter against the documented
 call contract. User-pasted code and code retrieved from a URL are stored and
 reviewed as text; they are never dynamically imported or executed.
