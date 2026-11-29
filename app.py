@@ -1536,6 +1536,11 @@ with system_tab:
                 placeholder="e.g. my_package.maps.standard_map",
                 help="An identifier only. The application does not dynamically import or execute it.",
             )
+            implementation_source = st.text_area(
+                "Implementation source (optional; inspection only)",
+                height=100,
+                placeholder="Paste Python, Julia, or pseudocode for scientific review. It will be stored as text and never executed.",
+            )
         with right:
             equations_text = st.text_area(
                 "Evolution equations (one per line)",
@@ -1580,6 +1585,14 @@ with system_tab:
                 "implementation": implementation or None,
             })
             st.session_state["general_dynamical_system_spec"] = specification.to_dict()
+            if implementation_source.strip():
+                source_bytes = implementation_source.encode("utf-8")
+                source_digest = hashlib.sha256(source_bytes).hexdigest()[:16]
+                source_dir = Path("results") / "user_uploads"
+                source_dir.mkdir(parents=True, exist_ok=True)
+                source_path = source_dir / f"implementation_{source_digest}.txt"
+                source_path.write_bytes(source_bytes)
+                st.session_state["general_dynamical_system_source"] = source_path.as_posix()
             st.success("System specification validated.")
         except (ValueError, TypeError, json.JSONDecodeError) as exc:
             st.error(f"Could not validate the system specification: {exc}")
@@ -1610,6 +1623,30 @@ with system_tab:
                     st.markdown(f"**{key.replace('_', ' ').title()}**")
                     st.caption(value["limitation"])
             render_raw_json_expander(spec_payload, label="Validated system specification (JSON)")
+
+        source_actions = st.columns(2)
+        if specification.source_url:
+            with source_actions[0]:
+                if st.button("Inspect research/source link", key="inspect_system_source"):
+                    run_workspace_request(
+                        "Inspect this supplied dynamical-system source URL using inspect_dynamical_system_source. "
+                        "Extract the model definition, equations, parameters, assumptions and any invariant-measure information. "
+                        "Do not execute source code. URL: " + specification.source_url,
+                        "general_system_source",
+                    )
+        source_path = st.session_state.get("general_dynamical_system_source")
+        if source_path:
+            with source_actions[1]:
+                if st.button("Review supplied implementation text", key="review_system_source_code"):
+                    run_workspace_request(
+                        "Read and scientifically review this user-supplied source text using read_research_evidence_file. "
+                        "Explain the evolution rule, state variables, parameters, numerical assumptions and what adapter "
+                        "would be required. Do not execute the source. Relative path under results/: "
+                        + str(Path(source_path).relative_to("results")),
+                        "general_system_source_code",
+                    )
+        show_workspace_result("general_system_source")
+        show_workspace_result("general_system_source_code")
 
         st.markdown("#### Analyze a trajectory dataset")
         st.caption(
