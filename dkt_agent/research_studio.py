@@ -627,6 +627,9 @@ def _render_execution(campaign: dict) -> None:
             invariant_measure_note = st.text_input(
                 "Invariant measure (if known)", placeholder="Do not assume one if unknown"
             )
+            reference_averages_json = st.text_input(
+                "Known invariant-measure averages (optional JSON object)", value="{}"
+            )
             submitted = st.form_submit_button(
                 "Retry interrupted dynamics analysis" if next_stage.get("status") == "interrupted" else "Run general dynamics analysis",
                 type="primary",
@@ -650,6 +653,7 @@ def _render_execution(campaign: dict) -> None:
                 "state_space_note": state_space_note,
                 "topology_note": topology_note,
                 "invariant_measure_note": invariant_measure_note,
+                "reference_averages_json": reference_averages_json,
                 "source_url": source_url,
             }
             with st.spinner("Generating trajectories and evaluating finite-data diagnostics…"):
