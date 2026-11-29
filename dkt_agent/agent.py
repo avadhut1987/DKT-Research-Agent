@@ -45,6 +45,7 @@ from dkt_agent.dynamical_system_tools import (
     diagnose_birkhoff_ensemble_csv,
     diagnose_weak_mixing_ensemble_csv,
     diagnose_strong_mixing_partition_csv,
+    simulate_trusted_dynamical_system,
 )
 from dkt_agent.periodic_orbit_tools import periodic_orbit_langchain_tool, periodic_orbit_comparison_langchain_tool
 from dkt_agent.research_orchestrator import plan_dkt_research
@@ -487,6 +488,7 @@ def build_agent():
             diagnose_birkhoff_ensemble_csv,
             diagnose_weak_mixing_ensemble_csv,
             diagnose_strong_mixing_partition_csv,
+            simulate_trusted_dynamical_system,
             periodic_orbit_langchain_tool,
             periodic_orbit_comparison_langchain_tool,
             plan_dkt_research,
